@@ -6258,7 +6258,7 @@ window.__subsTick = function() {
     if (sig !== window.__subsSig) { window.__subsSig = sig; renderSubsStatusWidgets(d, act); }
     if (window.__subsIsActive && !act && currentUser && !window.__isAdmin && !window.__subsExpRe) { window.__subsExpRe = true; window.checkSubscriptionStatus(currentUser.uid); setTimeout(() => { window.__subsExpRe = false; }, 5000); }
 };
-setInterval(() => { try { window.__subsTick(); } catch (e) {} }, 1000);
+setInterval(() => { if (!window.appUnlocked || document.hidden) return; try { window.__subsTick(); } catch (e) {} }, 1000);
 
 window.bukaLayarLangganan = function() {
     if (typeof window.refreshSubsIBBox === 'function') window.refreshSubsIBBox();
@@ -10040,8 +10040,10 @@ function unlockApp() {
         if (window.__isAdmin && typeof window.loadAdminIB === 'function') { window.loadAdminIB(); }
         if (window.__isAdmin && typeof window.loadAdminStorage === 'function') { window.loadAdminStorage(); }
         if (typeof window.checkSubscriptionStatus === 'function') { window.checkSubscriptionStatus(currentUser.uid); }
-        try { const __sc = JSON.parse(localStorage.getItem('rhn_subs_cache_' + currentUser.uid) || 'null'); if (__sc) { window.__subsLastData = __sc; window.__subsTick(); } } catch (e) {}
-        try { setSyncStatus(navigator.onLine); } catch (e) {}
+        { const __uid0 = currentUser.uid; setTimeout(() => {
+            try { const __sc = JSON.parse(localStorage.getItem('rhn_subs_cache_' + __uid0) || 'null'); if (__sc && !window.__subsLastData) { window.__subsLastData = __sc; window.__subsTick(); } } catch (e) {}
+            try { setSyncStatus(navigator.onLine); } catch (e) {}
+        }, 0); }
         listenTransactions(currentUser.uid); 
         setTimeout(() => { window.checkAutoBackup(); window.updateBackupInfoLabel(); }, 1500);
     } else {
@@ -16471,7 +16473,7 @@ window.RHN_VAPID_KEY = window.RHN_VAPID_KEY || 'BJ3O02TF962tjt7CKgLqkdF5hy_Eyt0f
             const bn = document.getElementById('rhn-notif-banner'); if (bn) bn.remove();
             show('Notifikasi aktif 🎉', 'Kamu akan dapat info penting dari RHN CAPITAL.', 'rhn-welcome'); registerPush();
         } else {
-            Swal.fire({ icon: 'info', title: 'Izin Belum Aktif', text: 'Buka Info Aplikasi > Notifikasi, aktifkan, lalu kembali ke sini. Otomatis aktif tanpa menekan lagi.', background: 'var(--card)', color: 'var(--text)' });
+            Swal.fire({ icon: 'info', title: 'Izin Belum Aktif', text: 'Nyalakan "Izinkan notifikasi" di Info Aplikasi, lalu kembali ke sini. Status di sini langsung ikut aktif.', background: 'var(--card)', color: 'var(--text)' });
         }
         paintNotif();
     };
@@ -16486,7 +16488,11 @@ window.RHN_VAPID_KEY = window.RHN_VAPID_KEY || 'BJ3O02TF962tjt7CKgLqkdF5hy_Eyt0f
         bt.textContent = pm === 'granted' ? 'AKTIF ✓' : 'AKTIFKAN NOTIFIKASI';
         bt.disabled = pm === 'granted' || pm === 'unsupported';
     }
-    setInterval(paintNotif, 1000);
+    setInterval(function () { if (!window.appUnlocked || document.hidden) return; paintNotif(); }, 1000);
+    // Sinkron instan begitu izin sistem berubah / pengguna kembali dari Info Aplikasi (tanpa menunggu ticker 1 detik)
+    try { if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'notifications' }).then(function (st) { st.onchange = function () { try { paintNotif(); } catch (e) {} }; }).catch(function () {}); } catch (e) {}
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { try { paintNotif(); } catch (e) {} } });
+    window.addEventListener('focus', function () { try { paintNotif(); } catch (e) {} });
 
     async function registerPush() {
         const vapid = window.RHN_VAPID_KEY;
