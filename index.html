@@ -277,6 +277,7 @@ body .nav { position:fixed; left:8px; right:8px; bottom:calc(14px + env(safe-are
 body .nav::-webkit-scrollbar { display:none; }
 body .main::after { content:""; display:block; height:32px; }
 body .nav .nav-btn { flex:0 0 20%; min-width:68px; padding:4px 2px; border:none; border-radius:10px; background:transparent; color:var(--text3); font-size:10px; font-weight:600; letter-spacing:0; text-transform:none; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:color 0.25s ease; }
+@media (max-width:767px){ body .nav .nav-btn { flex:0 0 25%; } }
 body .nav .nav-btn svg { display:block; margin:0 auto 3px; width:22px; height:22px; transition:transform 0.3s cubic-bezier(0.34,1.56,0.64,1); will-change:transform; }
 body .nav .nav-btn:active svg { transform:scale(0.85); }
 body .nav .nav-btn.active svg { transform:translateY(-2px) scale(1.12); }
@@ -1025,7 +1026,7 @@ body.global-privacy #xau-idr-gr {
 }
 
 #splash-screen.splash-exit {
-  animation: splashSlideUpOut 0.8s cubic-bezier(0.8, 0, 0.2, 1) forwards;
+  animation: splashSlideUpOut 0.35s cubic-bezier(0.8, 0, 0.2, 1) forwards;
 }
 
 @keyframes splashSlideUpOut {
@@ -1113,7 +1114,7 @@ body.global-privacy #xau-idr-gr {
 .swal2-container .swal2-popup.swal2-hide:has(.rhn-q),.swal2-container.swal2-backdrop-hide:has(.rhn-q){animation-delay:calc(var(--fd,.4s) + .14s)!important}
 .rhn-enc{display:block;text-align:center;font-size:10.5px;font-weight:500;line-height:14px;color:#8696a0;margin:-6px auto 12px}
 .rhn-enc::before{content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238696a0' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4.5' y='10.5' width='15' height='10' rx='2.2'/%3E%3Cpath d='M8 10.5V7.5a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E");margin-right:5px;vertical-align:-1px}
-.splash-line-loader::before{animation:rhnSplashFill 2.2s cubic-bezier(.45,.05,.25,1) 0s both}
+.splash-line-loader::before{animation:rhnSplashFill 1.1s cubic-bezier(.45,.05,.25,1) 0s both}
 @keyframes rhnSplashFill{from{transform:translate3d(-100%,0,0)}to{transform:translate3d(0,0,0)}}
 .rhn-js.rhn-js::before{animation:none!important;transition:none!important;transform:translate3d(calc((var(--p,0) - 1) * 100%),0,0)!important}
 @media (prefers-reduced-motion:reduce){.rhn-ld::before,.swal2-container .swal2-popup .swal2-loader::before,#subscribe-screen .subs-pending-box .sp-spin::before,.splash-line-loader::before{animation-duration:30s!important}}
@@ -1220,6 +1221,10 @@ body.swal2-toast-shown .swal2-container.swal2-backdrop-show,body.swal2-toast-sho
 .ai-in textarea{flex:1;min-width:0;resize:none;background:transparent;color:var(--text);border:none;outline:none;padding:10px 0;font-size:14px;font-family:inherit;max-height:110px;field-sizing:content}
 .ai-in button{width:42px;height:42px;flex:none;border-radius:50%;background:var(--gold);color:#000;border:none;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .ai-in button:disabled{opacity:.45}
+body.ai-typing .nav{display:none!important}
+body.ai-typing #page-ai .ai-chips{display:none}
+body.ai-typing #page-ai .ai-wrap{height:var(--ai-vh,calc(100dvh - 230px));min-height:0}
+#ai-msgs{touch-action:pan-y}
 </style>
 <script src="config.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
@@ -1372,9 +1377,9 @@ body.swal2-toast-shown .swal2-container.swal2-backdrop-show,body.swal2-toast-sho
       const splash = document.getElementById('splash-screen');
       if (splash && !window.__keepUnlock) {
         splash.classList.add('splash-exit');
-        setTimeout(() => { splash.style.display = 'none'; }, 800); // 800ms tunggu animasi kelar
+        setTimeout(() => { splash.style.display = 'none'; }, 350); // 350ms tunggu animasi kelar
       }
-    }, 2500); // Waktu tampil 2.5 detik
+    }, 1200); // Waktu tampil 1.2 detik
     // Skrip Zoom checker yang menyebabkan auto-scale/menciut telah dihapus.
   });
 </script>
@@ -10260,6 +10265,7 @@ function unlockApp() {
     document.getElementById('auth-screen').style.display = 'none'; 
     document.getElementById('pin-screen').style.display = 'none'; 
     document.getElementById('app-screen').style.display = 'block'; 
+    { const __spl = document.getElementById('splash-screen'); if (__spl) __spl.style.display = 'none'; }
     setLoading(false); 
     
     if (currentUser) {
@@ -15437,6 +15443,15 @@ ${ctxStr}` + '\n\n' + (function(){ try { return aiMemText(); } catch (e) { retur
 };
 const __aiNavObs = new MutationObserver(() => { const p = document.getElementById('page-ai'); if(p && p.classList.contains('active')) { aiGreet(); try { aiCtxCached(); } catch(e){} } });
 (function(){ const p = document.getElementById('page-ai'); if(p) __aiNavObs.observe(p, {attributes:true, attributeFilter:['class']}); })();
+(function(){
+  const vv = window.visualViewport, root = document.documentElement;
+  const setH = () => { root.style.setProperty('--ai-vh', Math.max(260, (vv ? vv.height : window.innerHeight) - 20) + 'px'); };
+  const on = () => { document.body.classList.add('ai-typing'); setH(); setTimeout(() => { setH(); const w = document.querySelector('#page-ai .ai-wrap'); if (w) w.scrollIntoView({ block: 'start' }); const m = document.getElementById('ai-msgs'); if (m) m.scrollTop = m.scrollHeight; }, 150); };
+  const off = () => { document.body.classList.remove('ai-typing'); };
+  const i = document.getElementById('ai-input');
+  if (i) { i.addEventListener('focus', on); i.addEventListener('blur', off); }
+  if (vv) vv.addEventListener('resize', () => { if (document.body.classList.contains('ai-typing')) setH(); });
+})();
 // ===== AI: MEMORI & RIWAYAT OBROLAN (tersimpan per akun, ikut pindah perangkat) =====
 window.__aiLog = []; window.__aiFacts = []; window.__aiMemUid = null; window.__aiOldN = 0; window.__aiLive = false;
 const AI_LOG_CHUNK = 60, AI_LOG_MAXTXT = 6000, AI_FACT_MAX = 300;
@@ -19577,8 +19592,8 @@ if ('serviceWorker' in navigator) {
   window.rhnBioUnlock = async function(manual){
     var u = uid(), id = u && localStorage.getItem(K(u)); if (!id || window.appUnlocked) return;
     if (!manual && !inVerify()) return;
-    if (!manual && !(localStorage.getItem('local_pin_rhn') || window.userCloudPin)) { if ((window.__bioWait = (window.__bioWait || 0) + 1) < 20) setTimeout(function(){ window.rhnBioUnlock(false); }, 250); return; }
-    if (!manual && (document.getElementById('legal-gate') || (window.Swal && Swal.isVisible && Swal.isVisible()))) { setTimeout(function(){ window.rhnBioUnlock(false); }, 600); return; }
+    if (!manual && !(localStorage.getItem('local_pin_rhn') || window.userCloudPin)) { if ((window.__bioWait = (window.__bioWait || 0) + 1) < 60) setTimeout(function(){ window.rhnBioUnlock(false); }, 80); return; }
+    if (!manual && (document.getElementById('legal-gate') || (window.Swal && Swal.isVisible && Swal.isVisible()))) { setTimeout(function(){ window.rhnBioUnlock(false); }, 250); return; }
     if (window.__bioBusy) return; window.__bioBusy = true;
     try {
       var o = { challenge: rnd(32), allowCredentials: [{ type:'public-key', id: unb64(id), transports:['internal'] }], userVerification:'required', timeout:60000 };
