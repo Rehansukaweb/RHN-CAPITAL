@@ -273,6 +273,14 @@ button, .nav-btn, .t-btn, .p-btn, .theme-btn, .setting-btn, .logout-btn,
   cursor: pointer; transition: 0.3s; text-transform: uppercase; letter-spacing: 0.5px;
 }
 .nav-btn.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+body .nav { position:fixed; left:8px; right:8px; bottom:calc(14px + env(safe-area-inset-bottom)); z-index:900; display:flex; gap:0; padding:6px 4px; background:var(--bg2); border:1px solid var(--border2); border-radius:24px; box-shadow:0 6px 20px rgba(0,0,0,0.18); overflow-x:auto; overflow-y:hidden; scroll-behavior:smooth; scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch; overscroll-behavior-x:contain; touch-action:pan-x; scrollbar-width:none; }
+body .nav::-webkit-scrollbar { display:none; }
+body .main::after { content:""; display:block; height:32px; }
+body .nav .nav-btn { flex:0 0 20%; min-width:68px; padding:4px 2px; border:none; border-radius:10px; background:transparent; color:var(--text3); font-size:10px; font-weight:600; letter-spacing:0; text-transform:none; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; scroll-snap-align:center; transition:color 0.25s ease; }
+body .nav .nav-btn svg { display:block; margin:0 auto 3px; width:22px; height:22px; transition:transform 0.3s cubic-bezier(0.34,1.56,0.64,1); will-change:transform; }
+body .nav .nav-btn:active svg { transform:scale(0.85); }
+body .nav .nav-btn.active svg { transform:translateY(-2px) scale(1.12); }
+body .nav .nav-btn.active { background:transparent; border:none; color:var(--gold) !important; }
 
 /* MAIN CONTENT */
 .main { padding: 0 24px 80px; max-width: 1400px; margin: 0 auto; }
@@ -616,6 +624,23 @@ select.f-input-dark option { background: var(--bg2); color: var(--text); font-we
 .set-action.danger { color: var(--red2); border-color: rgba(248,113,113,0.3); }
 .set-action.danger:hover { background: rgba(248,113,113,0.1); border-color: var(--red2); }
 .set-select { background: var(--bg2); border: 1px solid var(--border); color: var(--text); padding: 8px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; outline: none; font-family: 'Plus Jakarta Sans', sans-serif; cursor: pointer; }
+#page-pengaturan .rhn-prof { display:flex; align-items:center; gap:18px; background:var(--card); border:1px solid var(--border2); border-radius:28px; padding:22px; margin:0 12px 20px; }
+#page-pengaturan .rhn-prof-av { position:relative; width:88px; height:88px; border-radius:26px; background:var(--gold); color:#000; display:flex; align-items:center; justify-content:center; font-size:40px; font-weight:800; flex-shrink:0; overflow:hidden; cursor:pointer; }
+#page-pengaturan .rhn-prof-av img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:none; }
+#page-pengaturan .rhn-prof-cam { position:absolute; right:0; bottom:0; width:28px; height:28px; border-radius:12px 0 0 0; background:rgba(0,0,0,0.55); color:#fff; display:flex; align-items:center; justify-content:center; }
+#page-pengaturan .rhn-prof-info { min-width:0; flex:1; }
+#page-pengaturan .rhn-prof-name { font-size:21px; font-weight:800; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#page-pengaturan .rhn-prof-mail { font-size:14px; color:var(--text3); margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#page-pengaturan .rhn-prof-badge { display:none; margin-top:10px; padding:7px 16px; border-radius:999px; background:rgba(16,185,129,0.15); color:var(--green2); font-size:13px; font-weight:700; }
+#page-pengaturan .rhn-menu { margin:0 12px 20px; }
+#page-pengaturan .rhn-menu .set-group { background:var(--card); border:1px solid var(--border2); border-radius:20px; padding:2px 16px; margin:0 0 8px 0; }
+#page-pengaturan .set-title { font-size:10px; padding:12px 0 8px; margin-bottom:0; border-bottom:none; }
+#page-pengaturan .set-item { gap:12px; padding:10px 0; border-bottom:1px solid var(--border2); }
+#page-pengaturan .set-item:last-child { border-bottom:none; padding-bottom:12px; }
+#page-pengaturan .set-label { font-size:13px; font-weight:600; }
+#page-pengaturan .set-sub { font-size:10px; margin-top:2px; line-height:1.4; }
+#page-pengaturan .set-action { padding:7px 14px; font-size:9px; }
+#page-pengaturan .rhn-prof-out { display:flex; align-items:center; justify-content:center; gap:10px; width:calc(100% - 24px); padding:20px; margin:0 12px 20px; border:none; border-radius:28px; background:rgba(248,113,113,0.14); color:var(--red2); font-size:18px; font-weight:800; font-family:inherit; cursor:pointer; }
 
 /* CHART & FILTERS BAR */
 .chart-wrap { margin-bottom: 24px; }
@@ -3323,17 +3348,17 @@ html, body { overscroll-behavior-y: none !important; overscroll-behavior: none !
 </div>
 
 <div class="nav">
-  <button class="nav-btn active" onclick="switchPage('dashboard')">DASHBOARD</button>
-  <button class="nav-btn" onclick="switchPage('harian')">HARIAN</button>
-  <button class="nav-btn" onclick="switchPage('mingguan')">MINGGUAN</button>
-  <button class="nav-btn" onclick="switchPage('bulanan')">BULANAN</button>
-  <button class="nav-btn" onclick="switchPage('tahunan')">TAHUNAN</button>
-  <button class="nav-btn" onclick="switchPage('riwayat')">RIWAYAT</button>
-  <button class="nav-btn" id="nav-admin" onclick="switchPage('admin')" style="display:none; color: var(--gold);">👑 ADMIN</button>
-  <button class="nav-btn" id="nav-ib" onclick="switchPage('ib')" style="color: var(--gold);">🤝 IB</button>
-  <button class="nav-btn" id="nav-ai" onclick="switchPage('ai')" style="color: var(--gold);">💼 KONSULTAN</button>
-  <button class="nav-btn" id="nav-hutang" onclick="switchPage('hutang')" style="color: var(--gold);">📋 HUTANG</button>
-  <button class="nav-btn" id="nav-kalender" onclick="switchPage('kalender')" style="color: var(--gold);">📅 KALENDER</button>
+  <button class="nav-btn active" onclick="switchPage('dashboard')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>Dashboard</button>
+  <button class="nav-btn" onclick="switchPage('harian')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.2" y1="4.2" x2="5.6" y2="5.6"></line><line x1="18.4" y1="18.4" x2="19.8" y2="19.8"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.2" y1="19.8" x2="5.6" y2="18.4"></line><line x1="18.4" y1="5.6" x2="19.8" y2="4.2"></line></svg>Harian</button>
+  <button class="nav-btn" onclick="switchPage('mingguan')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>Mingguan</button>
+  <button class="nav-btn" onclick="switchPage('bulanan')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path><path d="M22 12A10 10 0 0 0 12 2v10z"></path></svg>Bulanan</button>
+  <button class="nav-btn" onclick="switchPage('tahunan')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>Tahunan</button>
+  <button class="nav-btn" onclick="switchPage('riwayat')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>Riwayat</button>
+  <button class="nav-btn" id="nav-admin" onclick="switchPage('admin')" style="display:none; color: var(--gold);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>Admin</button>
+  <button class="nav-btn" id="nav-ib" onclick="switchPage('ib')" style="color: var(--gold);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>IB</button>
+  <button class="nav-btn" id="nav-ai" onclick="switchPage('ai')" style="color: var(--gold);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>Konsultan</button>
+  <button class="nav-btn" id="nav-hutang" onclick="switchPage('hutang')" style="color: var(--gold);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>Hutang</button>
+  <button class="nav-btn" id="nav-kalender" onclick="switchPage('kalender')" style="color: var(--gold);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>Kalender</button>
 </div>
 
 <div class="main">
@@ -3963,6 +3988,72 @@ html, body { overscroll-behavior-y: none !important; overscroll-behavior: none !
 </div>
 
 <div id="page-pengaturan" class="page">
+  <div class="rhn-prof">
+    <div class="rhn-prof-av" id="rhn-prof-av" onclick="document.getElementById('rhn-prof-file').click()" title="Ganti foto">
+      <span id="rhn-prof-init">R</span>
+      <img id="rhn-prof-img" alt="">
+      <div class="rhn-prof-cam"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg></div>
+    </div>
+    <input type="file" id="rhn-prof-file" accept="image/*" style="display:none">
+    <div class="rhn-prof-info">
+      <div class="rhn-prof-name" id="rhn-prof-name">Memuat...</div>
+      <div class="rhn-prof-mail" id="rhn-prof-mail"></div>
+      <div class="rhn-prof-badge" id="rhn-prof-badge">Email terverifikasi</div>
+    </div>
+  </div>
+  <script>
+  (function(){
+    function uid(){ try { return localStorage.getItem('last_uid_rhn') || ''; } catch(e){ return ''; } }
+    function fill(){
+      var u = uid(), nmEl = document.getElementById('user-name');
+      var nm = nmEl ? String(nmEl.textContent || '').trim() : '';
+      var n = document.getElementById('rhn-prof-name'), ini = document.getElementById('rhn-prof-init'), img = document.getElementById('rhn-prof-img');
+      if (!n) return;
+      n.textContent = nm || 'Memuat...';
+      ini.textContent = nm ? nm.charAt(0).toUpperCase() : 'R';
+      var mail = '', ver = '0', src = '';
+      try { mail = localStorage.getItem('rhn_prof_mail_' + u) || ''; ver = localStorage.getItem('rhn_prof_ver_' + u) || '0'; src = localStorage.getItem('rhn_prof_img_' + u) || ''; } catch(e){}
+      document.getElementById('rhn-prof-mail').textContent = mail;
+      document.getElementById('rhn-prof-badge').style.display = (ver === '1') ? 'inline-block' : 'none';
+      if (src) { img.src = src; img.style.display = 'block'; ini.style.display = 'none'; } else { img.removeAttribute('src'); img.style.display = 'none'; ini.style.display = ''; }
+    }
+    window.rhnProfFill = function(email, verified){
+      try { var u = uid(); if (u && email) { localStorage.setItem('rhn_prof_mail_' + u, String(email)); localStorage.setItem('rhn_prof_ver_' + u, verified ? '1' : '0'); } } catch(e){}
+      fill();
+    };
+    document.addEventListener('DOMContentLoaded', function(){
+      fill();
+      var nmEl = document.getElementById('user-name');
+      if (nmEl && window.MutationObserver) new MutationObserver(fill).observe(nmEl, { childList: true, characterData: true, subtree: true });
+      var f = document.getElementById('rhn-prof-file');
+      if (!f) return;
+      f.addEventListener('change', function(){
+        var file = f.files && f.files[0]; f.value = '';
+        if (!file || !/^image\//.test(file.type)) return;
+        var rd = new FileReader();
+        rd.onerror = function(){};
+        rd.onload = function(){
+          var im = new Image();
+          im.onerror = function(){};
+          im.onload = function(){
+            try {
+              var sz = 256, c = document.createElement('canvas'); c.width = sz; c.height = sz;
+              var m = Math.min(im.width, im.height); if (!m) return;
+              c.getContext('2d').drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, sz, sz);
+              var u = uid(); if (!u) return;
+              localStorage.setItem('rhn_prof_img_' + u, c.toDataURL('image/jpeg', 0.85));
+              fill();
+            } catch(e){}
+          };
+          im.src = rd.result;
+        };
+        rd.readAsDataURL(file);
+      });
+    });
+  })();
+  </script>
+
+<div class="rhn-menu">
   <div class="set-group" id="settings-ib-group">
     <div class="set-title">🤝 IB SAYA</div>
     <div class="set-item">
@@ -4377,6 +4468,13 @@ html, body { overscroll-behavior-y: none !important; overscroll-behavior: none !
       <button class="set-action danger" onclick="clearLocalCache()">BERSIHKAN</button>
     </div>
   </div>
+
+</div>
+
+  <button class="rhn-prof-out" onclick="doLogout()">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+    Keluar
+  </button>
 
 </div>
 
@@ -10142,6 +10240,7 @@ function unlockApp() {
         const name = currentUser.displayName || currentUser.email.split('@')[0]; 
         document.getElementById('user-name').textContent = name; 
         try { localStorage.setItem('rhn_dispname_' + currentUser.uid, name); } catch (e) {}
+        try { window.rhnProfFill(currentUser.email, currentUser.emailVerified); } catch (e) {}
         
         const avatarEl = document.getElementById('user-avatar');
         if (avatarEl) {
