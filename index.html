@@ -5035,12 +5035,24 @@ function crc16(str) {
     return (crc & 0xFFFF).toString(16).toUpperCase().padStart(4, '0');
 }
 
+window.qrisMerchantName = function(b) {
+    try {
+        b = String(b || ''); let i = 0;
+        while (i + 4 <= b.length) {
+            const tag = b.substr(i, 2), len = parseInt(b.substr(i + 2, 2), 10);
+            if (isNaN(len)) return '';
+            if (tag === '59') return b.substr(i + 4, len).trim();
+            i += 4 + len;
+        }
+    } catch (e) {}
+    return '';
+};
 window.refreshQrisStatus = function() {
     const box = document.getElementById('qris-code-status'); if (!box) return;
     const b = window.userQrisBase || '';
     box.classList.toggle('ok', !!b);
     document.getElementById('qris-code-title').textContent = b ? 'Kode QRIS milikmu sudah terpasang' : 'Memakai kode QRIS bawaan aplikasi';
-    document.getElementById('qris-code-sub').textContent = b ? ('Berakhiran ' + b.slice(-4) + ' \u00b7 ketuk ATUR untuk mengganti') : 'Tempel kode QRIS statis milikmu agar QR yang dibuat sesuai rekeningmu.';
+    document.getElementById('qris-code-sub').textContent = b ? ((window.qrisMerchantName(b) || 'Nama merchant tidak terdeteksi') + ' \u00b7 ketuk ATUR untuk mengganti') : 'Tempel kode QRIS statis milikmu agar QR yang dibuat sesuai rekeningmu.';
 };
 setTimeout(() => window.refreshQrisStatus(), 0);
 
@@ -5067,7 +5079,7 @@ window.promptInputQris = async function() {
             await setDoc(doc(db, 'users', currentUser.uid, 'settings', 'preferences'), {
                 userQrisBase: window.userQrisBase
             }, { merge: true });
-            window.showSaveSuccess('QRIS Terbaca & Tersimpan!', 800);
+            window.showSaveSuccess('QRIS Terbaca & Tersimpan!', 1200, window.qrisMerchantName(window.userQrisBase) || '');
         } catch(e) {
             Swal.fire({icon: 'error', title: 'Gagal Menyimpan', text: e.message, background: 'var(--card)', color: 'var(--text)'});
         }
@@ -16441,7 +16453,10 @@ window.RHN_VAPID_KEY = window.RHN_VAPID_KEY || 'BJ3O02TF962tjt7CKgLqkdF5hy_Eyt0f
     let unsubs = [], startedFor = null;
 
     async function show(title, body, tag, extra) {
-        if (!supported || Notification.permission !== 'granted') return false;
+        if (!supported || Notification.permission !== 'granted') {
+            if (LS('rhn_notif_on') !== '1') return false;
+            try { Swal.fire({ toast: true, position: 'top', timer: 4000, timerProgressBar: true, showConfirmButton: false, background: 'var(--card)', color: 'var(--text)', title: title, text: body }); return true; } catch (e) { return false; }
+        }
         const opts = { body: body, tag: tag, renotify: false };
         if (window.RHN_LOGO_DATA) { opts.icon = window.RHN_LOGO_DATA; opts.badge = window.RHN_LOGO_DATA; }
         try {
@@ -16454,13 +16469,11 @@ window.RHN_VAPID_KEY = window.RHN_VAPID_KEY || 'BJ3O02TF962tjt7CKgLqkdF5hy_Eyt0f
 
     window.aktifkanNotifikasi = async function () {
         if (!supported) { Swal.fire({ icon: 'info', title: 'Tidak Didukung', text: 'Perangkat ini tidak mendukung notifikasi.', background: 'var(--card)', color: 'var(--text)' }); return; }
+        LS('rhn_notif_on', '1'); paintNotif();
+        const bn = document.getElementById('rhn-notif-banner'); if (bn) bn.remove();
+        show('Notifikasi aktif 🎉', 'Kamu akan dapat info penting dari RHN CAPITAL.', 'rhn-welcome');
         if (Notification.permission === 'default') { try { await Notification.requestPermission(); } catch (e) {} }
-        if (Notification.permission === 'granted') {
-            const bn = document.getElementById('rhn-notif-banner'); if (bn) bn.remove();
-            show('Notifikasi aktif 🎉', 'Kamu akan dapat info penting dari RHN CAPITAL.', 'rhn-welcome'); registerPush();
-        } else {
-            Swal.fire({ icon: 'info', title: 'Izin Belum Aktif', text: 'Buka Info Aplikasi > Notifikasi, aktifkan, lalu kembali ke sini. Otomatis aktif.', background: 'var(--card)', color: 'var(--text)' });
-        }
+        if (Notification.permission === 'granted') registerPush();
         paintNotif();
     };
     let __nfPrev = null;
@@ -16470,9 +16483,10 @@ window.RHN_VAPID_KEY = window.RHN_VAPID_KEY || 'BJ3O02TF962tjt7CKgLqkdF5hy_Eyt0f
         const pm = supported ? Notification.permission : 'unsupported';
         if (pm === 'granted' && __nfPrev === 'default') { registerPush(); }
         __nfPrev = pm;
-        sub.textContent = pm === 'granted' ? 'Aktif' : (pm === 'denied' ? 'Diblokir, aktifkan lewat Info Aplikasi' : (pm === 'unsupported' ? 'Tidak didukung perangkat ini' : 'Belum aktif'));
-        bt.textContent = pm === 'granted' ? 'AKTIF ✓' : 'AKTIFKAN NOTIFIKASI';
-        bt.disabled = pm === 'granted' || pm === 'unsupported';
+        const on = pm === 'granted' || LS('rhn_notif_on') === '1';
+        sub.textContent = on ? 'Aktif' : 'Belum aktif';
+        bt.textContent = on ? 'AKTIF ✓' : 'AKTIFKAN NOTIFIKASI';
+        bt.disabled = on;
     }
     setInterval(paintNotif, 1000);
 
