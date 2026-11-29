@@ -6144,7 +6144,7 @@ window.checkSubscriptionStatus = function(uid) {
                 const trialPayload = { subscriptionExpiry: trialExp, subscriptionStatus: 'trial', trialUsed: true, trialStartedAt: new Date().toISOString() };
                 if (__isApk) { trialPayload.apkDownloadDay = new Date(Date.now() + 25200000).toISOString().slice(0, 10).replace(/-/g, ''); trialPayload.apkDownloadAt = new Date().toISOString(); }
                 return updateDoc(doc(db, 'users', uid), trialPayload)
-                    .then(() => { try { Swal.fire({ icon: 'success', title: 'Free Trial ' + tDays + ' Hari 🎉', html: 'Akses penuh aktif sampai<br><b style="color:var(--gold);">' + new Date(trialExp).toLocaleString('id-ID', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + '</b><br><span style="font-size:12px;">Setelah itu pilih paket di Pengaturan > Langganan untuk lanjut.</span>', confirmButtonText: 'OKE, MULAI', background: 'var(--card)', color: 'var(--text)', confirmButtonColor: 'var(--gold)' }); } catch (e) {} });
+                    .then(() => { try { window.rhnPopupQ(() => Swal.fire({ icon: 'success', title: 'Free Trial ' + tDays + ' Hari 🎉', html: 'Akses penuh aktif sampai<br><b style="color:var(--gold);">' + new Date(trialExp).toLocaleString('id-ID', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + '</b><br><span style="font-size:12px;">Setelah itu pilih paket di Pengaturan > Langganan untuk lanjut.</span>', confirmButtonText: 'OKE, MULAI', background: 'var(--card)', color: 'var(--text)', confirmButtonColor: 'var(--gold)' })); } catch (e) {} });
                 });
             }).catch(() => {}).finally(() => { window.__trialGranting = false; });
         }
@@ -9927,7 +9927,6 @@ window.__fireWelcome = function() {
 window.showDailyWelcome = async function() {
     if (!currentUser || !window.appUnlocked || !window.rhnNotify) return;
     // Notifikasi muncul di bar notifikasi HP/browser (bukan di dalam aplikasi).
-    try { if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission(); } catch(e) {}
     const now = new Date();
     const h = now.getHours();
     const sapa = h < 11 ? 'Selamat pagi' : h < 15 ? 'Selamat siang' : h < 18 ? 'Selamat sore' : 'Selamat malam';
@@ -12287,6 +12286,23 @@ window.openFAQ = function () {
     });
 };
 
+
+// ---- ANTREAN POPUP: popup otomatis tampil satu per satu (tidak tabrakan dengan popup lain / sidik jari / gerbang syarat) ----
+window.rhnPopupQ = function (fn) {
+    const q = window.__pq = window.__pq || { list: [], run: false };
+    q.list.push(fn);
+    if (q.run) return; q.run = true;
+    const ready = () => !document.getElementById('legal-gate') && !window.__bioBusy && !(window.Swal && Swal.isVisible && Swal.isVisible());
+    const next = () => {
+        const f = q.list.shift();
+        if (!f) { q.run = false; return; }
+        const t = setInterval(() => {
+            if (!ready()) return; clearInterval(t);
+            Promise.resolve().then(f).catch(() => {}).then(() => setTimeout(next, 700));
+        }, 300);
+    };
+    next();
+};
 
 // ---- GERBANG PERSETUJUAN: langsung muncul penuh setelah login / daftar, sebelum aplikasi terlihat ----
 window.showLegalGate = function (user) {
@@ -16425,19 +16441,37 @@ window.RHN_VAPID_KEY = window.RHN_VAPID_KEY || 'BJ3O02TF962tjt7CKgLqkdF5hy_Eyt0f
         if (!supported || Notification.permission !== 'default' || document.getElementById('rhn-notif-banner')) return;
         const dis = parseInt(LS('rhn_notif_dismiss') || '0', 10);
         if (dis && Date.now() - dis < 3 * 86400000) return;
-        const b = document.createElement('div'); b.id = 'rhn-notif-banner';
-        b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 76px);z-index:99998;max-width:420px;margin:0 auto;background:var(--bg2,#14171f);border:1px solid var(--gold,#fbbf24);border-radius:16px;padding:14px;display:flex;gap:10px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.5);color:var(--text,#fff);font-family:inherit';
-        b.innerHTML = '<div style="font-size:22px">🔔</div><div style="flex:1;font-size:12px;line-height:1.45"><b>Aktifkan notifikasi?</b><br><span style="opacity:.7">Info balasan CS, budget hampir habis, langganan & pengingat catat transaksi.</span></div>' +
-            '<button id="rhn-nb-yes" style="background:var(--gold,#fbbf24);color:#000;border:0;border-radius:10px;padding:8px 12px;font-weight:800;font-size:11px;font-family:inherit;cursor:pointer">Aktifkan</button>' +
-            '<button id="rhn-nb-no" style="background:transparent;color:inherit;opacity:.6;border:0;font-size:11px;font-family:inherit;cursor:pointer">Nanti</button>';
-        document.body.appendChild(b);
-        document.getElementById('rhn-nb-yes').onclick = async function () {
-            let p = 'denied'; try { p = await Notification.requestPermission(); } catch (e) {}
-            b.remove();
-            if (p === 'granted') { show('Notifikasi aktif 🎉', 'Kamu akan dapat info penting dari RHN CAPITAL.', 'rhn-welcome'); registerPush(); }
-            else LS('rhn_notif_dismiss', String(Date.now()));
+        const build = function () {
+            return new Promise(function (resolve) {
+                if (Notification.permission !== 'default' || document.getElementById('rhn-notif-banner')) { resolve(); return; }
+                const b = document.createElement('div'); b.id = 'rhn-notif-banner';
+                b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 76px);z-index:99998;max-width:420px;margin:0 auto;background:var(--bg2,#14171f);border:1px solid var(--gold,#fbbf24);border-radius:16px;padding:14px;display:flex;gap:10px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.5);color:var(--text,#fff);font-family:inherit';
+                b.innerHTML = '<div style="font-size:22px">🔔</div><div id="rhn-nb-msg" style="flex:1;font-size:12px;line-height:1.45"><b>Aktifkan notifikasi?</b><br><span style="opacity:.7">Info balasan CS, budget hampir habis, langganan & pengingat catat transaksi.</span></div>' +
+                    '<button id="rhn-nb-yes" style="background:var(--gold,#fbbf24);color:#000;border:0;border-radius:10px;padding:8px 12px;font-weight:800;font-size:11px;font-family:inherit;cursor:pointer">Aktifkan</button>' +
+                    '<button id="rhn-nb-no" style="background:transparent;color:inherit;opacity:.6;border:0;font-size:11px;font-family:inherit;cursor:pointer">Nanti</button>';
+                document.body.appendChild(b);
+                let fin = false, poll = null, auto = null;
+                const done = function () { if (fin) return; fin = true; clearInterval(poll); clearTimeout(auto); b.remove(); resolve(); };
+                // Aktif langsung begitu izin benar-benar diberikan (termasuk setelah diaktifkan manual lewat Info Aplikasi)
+                const activate = function () {
+                    if (fin || Notification.permission !== 'granted') return false;
+                    done(); show('Notifikasi aktif 🎉', 'Kamu akan dapat info penting dari RHN CAPITAL.', 'rhn-welcome'); registerPush();
+                    return true;
+                };
+                poll = setInterval(activate, 700);
+                auto = setTimeout(function () { if (!document.getElementById('rhn-nb-msg') || document.getElementById('rhn-nb-msg').getAttribute('data-hint')) return; done(); }, 20000);
+                document.getElementById('rhn-nb-yes').onclick = async function () {
+                    clearTimeout(auto);
+                    let p = 'default'; try { p = await Notification.requestPermission(); } catch (e) {}
+                    if (activate()) return;
+                    if (p === 'denied' || Notification.permission === 'denied') LS('rhn_notif_dismiss', String(Date.now()));
+                    const m = document.getElementById('rhn-nb-msg');
+                    if (m) { m.setAttribute('data-hint', '1'); m.innerHTML = '<b>Izin belum aktif</b><br><span style="opacity:.7">Buka Info Aplikasi > Notifikasi, aktifkan, lalu kembali ke sini. Otomatis aktif tanpa menekan lagi.</span>'; }
+                };
+                document.getElementById('rhn-nb-no').onclick = function () { LS('rhn_notif_dismiss', String(Date.now())); done(); };
+            });
         };
-        document.getElementById('rhn-nb-no').onclick = function () { LS('rhn_notif_dismiss', String(Date.now())); b.remove(); };
+        if (typeof window.rhnPopupQ === 'function') window.rhnPopupQ(build); else build();
     }
 
     function listenChat(uid) {
@@ -18164,6 +18198,7 @@ if ('serviceWorker' in navigator) {
     var u = uid(), id = u && localStorage.getItem(K(u)); if (!id || window.appUnlocked) return;
     if (!manual && !inVerify()) return;
     if (!manual && !(localStorage.getItem('local_pin_rhn') || window.userCloudPin)) { if ((window.__bioWait = (window.__bioWait || 0) + 1) < 20) setTimeout(function(){ window.rhnBioUnlock(false); }, 250); return; }
+    if (!manual && (document.getElementById('legal-gate') || (window.Swal && Swal.isVisible && Swal.isVisible()))) { setTimeout(function(){ window.rhnBioUnlock(false); }, 600); return; }
     if (window.__bioBusy) return; window.__bioBusy = true;
     try {
       var o = { challenge: rnd(32), allowCredentials: [{ type:'public-key', id: unb64(id), transports:['internal'] }], userVerification:'required', timeout:60000 };
@@ -18200,7 +18235,8 @@ if ('serviceWorker' in navigator) {
       localStorage.setItem(ASK(u), '1');
       setTimeout(async function(){
         if (!(await supported())) return;
-        var r = await SW({ icon:'question', title:'Aktifkan Sidik Jari?', text:'Lain kali buka aplikasi cukup dengan sidik jari, tanpa ketik PIN.', showCancelButton:true, confirmButtonText:'Aktifkan', cancelButtonText:'Nanti' });
+        var askOpt = { icon:'question', title:'Aktifkan Sidik Jari?', text:'Lain kali buka aplikasi cukup dengan sidik jari, tanpa ketik PIN.', showCancelButton:true, confirmButtonText:'Aktifkan', cancelButtonText:'Nanti' };
+        var r = await new Promise(function(res){ var go = function(){ return SW(askOpt).then(function(x){ res(x); }); }; if (window.rhnPopupQ) window.rhnPopupQ(go); else go(); });
         if (r && r.isConfirmed) window.rhnBioEnable();
       }, 2500);
     }).observe(app, { attributes:true, attributeFilter:['style'] });
