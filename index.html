@@ -3624,6 +3624,16 @@ html, body { overscroll-behavior-y: none !important; overscroll-behavior: none !
       <div class="card-title" style="color: var(--gold);">🏠 Dashboard Admin (Link rhncapital.online)</div>
       <div class="card-sub">Client yang daftar lewat link utama / unduhan, langsung tercatat di admin (bukan di IB mana pun). Data realtime.</div>
     </div>
+    <div style="padding:12px 0 14px; border-bottom:1px solid var(--border2); margin-bottom:12px;">
+      <div class="ao-lbl">🎁 Free Trial Pendaftar / Login Lewat Link</div>
+      <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+        <label style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:700; color:var(--text);"><input type="checkbox" id="admin-free-on"> Aktif</label>
+        <input type="number" id="admin-free-days" min="1" max="3650" value="3" style="width:76px; background:var(--bg3); border:1px solid var(--border2); border-radius:12px; padding:10px; color:var(--text); font-size:12px;">
+        <span style="font-size:12px; color:var(--text3);">hari</span>
+        <button class="ao-btn" onclick="window.adminFreeSave()">💾 SIMPAN</button>
+      </div>
+      <div class="ao-s" id="admin-free-st" style="margin-top:6px;">Memuat pengaturan...</div>
+    </div>
     <div id="admin-own-root"><div style="padding:24px; text-align:center; color:var(--text3); font-size:11px;"><i class="rhn-ld"></i>Memuat dashboard admin...</div></div>
   </div>
 
@@ -6120,14 +6130,21 @@ window.checkSubscriptionStatus = function(uid) {
         const data = snap.exists() ? snap.data() : {};
         // FREE TRIAL 3 HARI (hanya jika dibuka dari APK terpasang): user baru (belum pernah trial & belum pernah berlangganan) otomatis dapat akses 3 hari
         const __isApk = /RHNAPP/i.test(navigator.userAgent || '') || !!window.RHNAPP || (function () { try { return localStorage.getItem('rhn_apk_dl') === '1'; } catch (e) { return false; } })();
-        if (snap.exists() && __isApk && !data.trialUsed && !data.subscriptionExpiry && !data.subscriptionStatus && !window.__trialGranting) {
+        if (snap.exists() && !data.trialUsed && !data.subscriptionExpiry && !data.subscriptionStatus && !window.__trialGranting) {
             window.__trialGranting = true;
-            getDoc(doc(db, 'users', uid)).then((fresh) => {
+            getDoc(doc(db, 'appConfig', 'freeTrial')).catch(() => null).then((cfgSnap) => {
+                const cfg = cfgSnap && cfgSnap.exists() ? cfgSnap.data() : null;
+                if (cfg ? !cfg.enabled : !__isApk) return null;
+                const tDays = cfg ? Math.max(1, Math.min(3650, Number(cfg.days) || 3)) : 3;
+                return getDoc(doc(db, 'users', uid)).then((fresh) => {
                 const fd = fresh.exists() ? fresh.data() : null;
                 if (!fd || fd.trialUsed || fd.subscriptionExpiry || fd.subscriptionStatus) return;
-                const trialExp = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
-                return updateDoc(doc(db, 'users', uid), { subscriptionExpiry: trialExp, subscriptionStatus: 'trial', trialUsed: true, trialStartedAt: new Date().toISOString(), apkDownloadDay: new Date(Date.now() + 25200000).toISOString().slice(0, 10).replace(/-/g, ''), apkDownloadAt: new Date().toISOString() })
-                    .then(() => { try { window.showSaveSuccess('Free Trial 3 Hari 🎉', 2200, 'Akses penuh aktif selama 3 hari.'); } catch (e) {} });
+                const trialExp = new Date(Date.now() + tDays * 24 * 60 * 60 * 1000).toISOString();
+                const trialPayload = { subscriptionExpiry: trialExp, subscriptionStatus: 'trial', trialUsed: true, trialStartedAt: new Date().toISOString() };
+                if (__isApk) { trialPayload.apkDownloadDay = new Date(Date.now() + 25200000).toISOString().slice(0, 10).replace(/-/g, ''); trialPayload.apkDownloadAt = new Date().toISOString(); }
+                return updateDoc(doc(db, 'users', uid), trialPayload)
+                    .then(() => { try { window.showSaveSuccess('Free Trial ' + tDays + ' Hari 🎉', 2200, 'Akses penuh aktif selama ' + tDays + ' hari.'); } catch (e) {} });
+                });
             }).catch(() => {}).finally(() => { window.__trialGranting = false; });
         }
         const expiryStr = data.subscriptionExpiry || null;
@@ -6753,8 +6770,22 @@ window.ibLink = code => ((window.IB_BASE_URL || '').trim() || location.href.spli
         };
         Promise.race([
             setDoc(doc(db, 'downloadClicks', dk), { day: dk, clicks: increment(1), lastAt: serverTimestamp() }, { merge: true }).catch(() => {}),
-            new Promise(r => setTimeout(r, 2500))
+            new Promise(r => setTimeout(r, 1200))
         ]).then(go);
+    } catch (e) {}
+})();
+
+// Klik link utama (tanpa ?ib / ?unduh / ?paket): catat 1x per sesi ke hitungan klik hari ini
+(function () {
+    try {
+        const q = new URLSearchParams(location.search);
+        if (q.get('ib') || q.get('unduh') || q.get('paket')) return;
+        if (/RHNAPP/i.test(navigator.userAgent || '') || window.RHNAPP || /^android-app:\/\//.test(document.referrer)) return;
+        if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return;
+        if (sessionStorage.getItem('rhn_main_click')) return;
+        sessionStorage.setItem('rhn_main_click', '1');
+        const dk = new Date(Date.now() + 25200000).toISOString().slice(0, 10).replace(/-/g, '');
+        setDoc(doc(db, 'downloadClicks', dk), { day: dk, clicks: increment(1), lastAt: serverTimestamp() }, { merge: true }).catch(() => {});
     } catch (e) {}
 })();
 
@@ -7936,23 +7967,53 @@ window.startAdminIBLive = function () {
         const el = document.getElementById('admin-ib-root'); if (el) el.innerHTML = '<div class="ib-empty" style="color:var(--red2);">Gagal memuat: ' + ibEsc(e.message) + '</div>';
     }));
 };
+window.__ownDayKey = () => new Date(Date.now() + 25200000).toISOString().slice(0, 10).replace(/-/g, '');
+window.__ownHideGet = function () { try { return JSON.parse(localStorage.getItem('rhn_own_hide') || '[]') || []; } catch (e) { return []; } };
+window.__ownHideAdd = function (ids) {
+    try {
+        const cur = window.__ownHideGet(); ids.forEach(i => { if (cur.indexOf(i) < 0) cur.push(i); });
+        const keep = cur.slice(-5000); localStorage.setItem('rhn_own_hide', JSON.stringify(keep));
+        setDoc(doc(db, 'appConfig', 'ownHide'), { ids: keep, updatedAt: new Date().toISOString() }, { merge: true }).catch(() => {});
+    } catch (e) {}
+    window.drawAdminOwn();
+};
 window.drawAdminOwn = function () {
     const el = document.getElementById('admin-own-root'); if (!el || !window.__isAdmin) return;
-    const st = window.__adminOwn || { users: [], clicks: 0 }, now = Date.now();
+    const st = window.__adminOwn || { users: [], clicks: 0 }, now = Date.now(), hid = window.__ownHideGet();
     const link = (window.IB_BASE_URL || '').trim() || location.href.split('#')[0].split('?')[0];
-    const list = st.users.slice().sort((a, b) => String(b.joinedAt || '').localeCompare(String(a.joinedAt || '')));
+    const list = st.users.filter(u => hid.indexOf(u.id) < 0).sort((a, b) => String(b.joinedAt || '').localeCompare(String(a.joinedAt || '')));
     const act = list.filter(u => u.subscriptionExpiry && new Date(u.subscriptionExpiry).getTime() > now).length;
-    const rows = list.slice(0, 100).map(u => {
-        const on = u.subscriptionExpiry && new Date(u.subscriptionExpiry).getTime() > now;
-        const nm = u.nama || (u.email || '').split('@')[0] || '-';
-        return '<div class="ao-it"><div class="ao-av">' + escapeHTML((nm[0] || '?').toUpperCase()) + '</div><div style="min-width:0;"><div class="ao-t">' + escapeHTML(nm) + '</div><div class="ao-s">' + escapeHTML(u.email || '-') + ' • Daftar ' + ibDay(u.joinedAt) + '<br>' + (u.subscriptionExpiry ? 'Aktif sampai ' + ibDay(u.subscriptionExpiry) : 'Belum berlangganan') + '</div></div><div class="ao-st">' + (on ? '<span class="ib-pill ok">AKTIF</span>' : '<span class="ib-pill wait">BELUM AKTIF</span>') + '</div></div>';
+    const dKey = u => u.joinedAt ? new Date(new Date(u.joinedAt).getTime() + 25200000).toISOString().slice(0, 10) : 'none';
+    const groups = {}, order = [];
+    list.slice(0, 300).forEach(u => { const k = dKey(u); if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(u); });
+    const rows = order.map(k => {
+        const g = groups[k], lbl = k === 'none' ? 'Tanpa tanggal' : ibDay(k + 'T12:00:00+07:00');
+        return '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:10px;"><div class="ao-lbl" style="margin:0;">' + lbl + ' • ' + g.length + '</div><button class="ao-btn" style="background:transparent; border:1px solid var(--red2); color:var(--red2); padding:6px 10px;" onclick="window.adminOwnClear(\'day\',\'' + k + '\')">🗑 Hapus Hari Ini</button></div>'
+            + g.map(u => {
+                const on = u.subscriptionExpiry && new Date(u.subscriptionExpiry).getTime() > now, nm = u.nama || (u.email || '').split('@')[0] || '-';
+                return '<div class="ao-it"><div class="ao-av">' + escapeHTML((nm[0] || '?').toUpperCase()) + '</div><div style="min-width:0;"><div class="ao-t">' + escapeHTML(nm) + '</div><div class="ao-s">' + escapeHTML(u.email || '-') + ' • Daftar ' + ibDay(u.joinedAt) + '<br>' + (u.subscriptionExpiry ? (on ? 'Aktif sampai ' : 'Berakhir ') + ibDay(u.subscriptionExpiry) : 'Belum berlangganan') + '</div></div><div class="ao-st">' + (on ? '<span class="ib-pill ok">AKTIF</span>' : '<span class="ib-pill wait">BELUM AKTIF</span>') + '<button class="ao-btn" style="background:transparent; border:1px solid var(--red2); color:var(--red2); padding:5px 10px; font-size:11px;" onclick="window.adminOwnClear(\'one\',\'' + escapeHTML(u.id) + '\')">✕ Hapus</button></div></div>';
+            }).join('');
     }).join('');
-    el.innerHTML = '<div class="ao-lbl">Link Utama</div><div class="ao-link"><input type="text" readonly id="admin-own-link" value="' + escapeHTML(link) + '"><button class="ao-btn" onclick="window.adminOwnCopy()">📋 SALIN</button></div>'
+    const html = '<div class="ao-lbl">Link Utama</div><div class="ao-link"><input type="text" readonly id="admin-own-link" value="' + escapeHTML(link) + '"><button class="ao-btn" onclick="window.adminOwnCopy()">📋 SALIN</button></div>'
         + '<div class="ao-m"><span class="l">Client Terdaftar</span><b class="v">' + list.length + '</b></div>'
         + '<div class="ao-m"><span class="l">Client Aktif</span><b class="v">' + act + '</b></div>'
         + '<div class="ao-m"><span class="l">Tidak Bayar</span><b class="v">' + (list.length - act) + '</b></div>'
         + '<div class="ao-m"><span class="l">Klik Hari Ini <span class="ao-live">● LIVE</span></span><b class="v">' + st.clicks + '</b></div>'
-        + '<div style="margin-top:8px;">' + (rows || '<div style="padding:16px; text-align:center; color:var(--text3); font-size:11px;">Belum ada client yang daftar lewat link utama.</div>') + '</div>';
+        + (list.length ? '<div style="display:flex; justify-content:flex-end; margin-top:10px;"><button class="ao-btn" style="background:transparent; border:1px solid var(--red2); color:var(--red2);" onclick="window.adminOwnClear(\'all\')">🗑 Hapus Semua (' + list.length + ')</button></div>' : '')
+        + '<div>' + (rows || '<div style="padding:16px; text-align:center; color:var(--text3); font-size:11px;">Belum ada client yang daftar lewat link utama.</div>') + '</div>';
+    if (el.__h !== html) { el.__h = html; el.innerHTML = html; }
+};
+window.adminOwnClear = async function (mode, key) {
+    if (!window.__isAdmin) return;
+    const st = window.__adminOwn || { users: [] }, hid = window.__ownHideGet();
+    const vis = st.users.filter(u => hid.indexOf(u.id) < 0);
+    const dKey = u => u.joinedAt ? new Date(new Date(u.joinedAt).getTime() + 25200000).toISOString().slice(0, 10) : 'none';
+    const ids = mode === 'one' ? [key] : (mode === 'day' ? vis.filter(u => dKey(u) === key).map(u => u.id) : vis.map(u => u.id));
+    if (!ids.length) return;
+    const r = await Swal.fire({ icon: 'warning', title: 'Bersihkan histori client?', text: ids.length + ' client dihapus dari daftar ini (nama & email tidak tampil lagi). Akun mereka di aplikasi tidak dihapus.', showCancelButton: true, confirmButtonText: 'Ya, bersihkan', cancelButtonText: 'Batal', background: 'var(--card)', color: 'var(--text)', confirmButtonColor: 'var(--red2)' });
+    if (!r.isConfirmed) return;
+    window.__ownHideAdd(ids);
+    try { window.showSaveSuccess('Histori Dibersihkan', 900); } catch (e) {}
 };
 window.adminOwnCopy = function () {
     const link = (window.IB_BASE_URL || '').trim() || location.href.split('#')[0].split('?')[0];
@@ -7960,17 +8021,37 @@ window.adminOwnCopy = function () {
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(ok).catch(() => {});
     else { const i = document.getElementById('admin-own-link'); if (i) { i.select(); document.execCommand('copy'); ok(); } }
 };
+window.adminFreeSave = async function () {
+    if (!window.__isAdmin) return;
+    const on = !!(document.getElementById('admin-free-on') || {}).checked;
+    const days = Math.max(1, Math.min(3650, parseInt((document.getElementById('admin-free-days') || {}).value) || 0));
+    if (!days) return;
+    try {
+        await setDoc(doc(db, 'appConfig', 'freeTrial'), { enabled: on, days: days, updatedAt: new Date().toISOString() }, { merge: true });
+        window.showSaveSuccess(on ? 'Free Trial Aktif' : 'Free Trial Nonaktif', 1200, on ? days + ' hari untuk pendaftar/login baru.' : 'Tidak ada free trial baru.');
+    } catch (e) { Swal.fire({ icon: 'error', title: 'Gagal Simpan', text: e.message, background: 'var(--card)', color: 'var(--text)' }); }
+};
 window.startAdminOwnLive = function () {
     if (window.__adminOwnLive || !window.__isAdmin) return; window.__adminOwnLive = true;
     window.__adminOwn = { users: [], clicks: 0 };
-    const adm = 'rehantop245@gmail.com';
+    const adm = 'rehantop245@gmail.com'; let dk = null, unC = null;
     try {
         onSnapshot(collection(db, 'users'), s => {
             window.__adminOwn.users = s.docs.map(x => Object.assign({ id: x.id }, x.data())).filter(u => String(u.email || '').toLowerCase() !== adm && !u.ibReferredBy && !u.ibReferredByCode);
             window.drawAdminOwn();
         }, () => { window.__adminOwnLive = false; });
-        const dk = new Date(Date.now() + 25200000).toISOString().slice(0, 10).replace(/-/g, '');
-        onSnapshot(doc(db, 'downloadClicks', dk), s => { window.__adminOwn.clicks = s.exists() ? (Number(s.data().clicks) || 0) : 0; window.drawAdminOwn(); }, () => {});
+        onSnapshot(doc(db, 'appConfig', 'ownHide'), s => { try { if (s.exists() && Array.isArray(s.data().ids)) { const m = window.__ownHideGet(); s.data().ids.forEach(i => { if (m.indexOf(i) < 0) m.push(i); }); localStorage.setItem('rhn_own_hide', JSON.stringify(m.slice(-5000))); window.drawAdminOwn(); } } catch (e) {} }, () => {});
+        onSnapshot(doc(db, 'appConfig', 'freeTrial'), s => {
+            const v = s.exists() ? s.data() : null, on = document.getElementById('admin-free-on'), d = document.getElementById('admin-free-days'), t = document.getElementById('admin-free-st');
+            if (on) on.checked = v ? !!v.enabled : false; if (d && v && v.days) d.value = v.days;
+            if (t) t.textContent = v ? (v.enabled ? 'Aktif: ' + v.days + ' hari gratis untuk user baru yang login / daftar.' : 'Nonaktif: tidak ada free trial baru.') : 'Belum diatur (bawaan lama: 3 hari khusus pengguna APK).';
+        }, () => {});
+        const subClicks = () => {
+            const k = window.__ownDayKey(); if (k === dk) return; dk = k; if (unC) { try { unC(); } catch (e) {} }
+            unC = onSnapshot(doc(db, 'downloadClicks', k), s => { window.__adminOwn.clicks = s.exists() ? (Number(s.data().clicks) || 0) : 0; window.drawAdminOwn(); }, () => {});
+        };
+        subClicks();
+        setInterval(() => { try { subClicks(); const r = document.getElementById('admin-own-root'); if (r && r.querySelector('.rhn-ld')) window.drawAdminOwn(); } catch (e) {} }, 1500);
     } catch (e) { window.__adminOwnLive = false; }
 };
 window.startAdminLiveSections = function () {
