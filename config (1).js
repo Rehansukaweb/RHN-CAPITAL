@@ -1,0 +1,3 @@
+window.RHN_CONFIG = {
+  GEMINI_API_KEY: 'AQ.Ab8RN6JQDmN-rU1G1s8fDsAUb-rkRO90VTFuul8ghUyRZBJwAg'
+};
