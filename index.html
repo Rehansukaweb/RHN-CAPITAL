@@ -16484,9 +16484,9 @@ window.RHN_VAPID_KEY = window.RHN_VAPID_KEY || 'BJ3O02TF962tjt7CKgLqkdF5hy_Eyt0f
         if (pm === 'granted' && __nfPrev === 'default') { registerPush(); }
         __nfPrev = pm;
         const on = pm === 'granted' || LS('rhn_notif_on') === '1';
-        sub.textContent = on ? 'Aktif' : 'Belum aktif';
-        bt.textContent = on ? 'AKTIF ✓' : 'AKTIFKAN NOTIFIKASI';
-        bt.disabled = on;
+        sub.textContent = pm === 'granted' ? 'Aktif' : (on ? 'Aktif di dalam aplikasi saja. Izin sistem HP belum aktif, ketuk tombol untuk meminta lagi.' : 'Belum aktif');
+        bt.textContent = pm === 'granted' ? 'AKTIF ✓' : (on ? 'MINTA IZIN SISTEM' : 'AKTIFKAN NOTIFIKASI');
+        bt.disabled = pm === 'granted';
     }
     setInterval(paintNotif, 1000);
 
