@@ -1519,6 +1519,21 @@ body.light-mode #page-ib .ib-pill.wait { color: #B45309; } body.light-mode #page
 #page-ib .ibx-kv span { color: var(--text3); font-weight: 600; flex-shrink: 0; }
 #page-ib .ibx-kv b { color: var(--text); font-weight: 700; text-align: right; overflow-wrap: anywhere; }
 
+/* --- Dashboard Admin (link utama) --- */
+#admin-own .ao-lbl { font-size: 10.5px; font-weight: 800; letter-spacing: .9px; text-transform: uppercase; color: var(--text3); margin-bottom: 6px; }
+#admin-own .ao-link { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+#admin-own .ao-link input { flex: 1; min-width: 0; background: var(--bg3); border: 1px solid var(--border2); border-radius: 12px; padding: 11px 12px; color: var(--text); font-size: 12px; }
+#admin-own .ao-btn { border: none; border-radius: 12px; padding: 11px 14px; background: var(--gold); color: #1A1200; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+#admin-own .ao-m { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border2); }
+#admin-own .ao-m .l { font-size: 12px; font-weight: 600; color: var(--text3); }
+#admin-own .ao-m .v { font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 800; color: var(--text); }
+#admin-own .ao-live { color: #1fa855; font-size: 9px; font-weight: 800; margin-left: 4px; }
+#admin-own .ao-it { display: grid; grid-template-columns: 42px minmax(0,1fr); gap: 6px 12px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--border2); }
+#admin-own .ao-it:last-child { border-bottom: none; }
+#admin-own .ao-av { width: 42px; height: 42px; border-radius: 13px; background: rgba(251,191,36,.14); color: var(--gold); display: grid; place-items: center; font-size: 15px; font-weight: 800; }
+#admin-own .ao-t { font-size: 13px; font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+#admin-own .ao-s { font-size: 11.5px; color: var(--text3); line-height: 1.6; overflow-wrap: anywhere; }
+#admin-own .ao-st { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 /* --- HP kecil --- */
 @media (max-width: 560px) {
   #page-ib .ibx-it { grid-template-columns: 42px minmax(0,1fr); }
@@ -3602,6 +3617,14 @@ html, body { overscroll-behavior-y: none !important; overscroll-behavior: none !
       <div class="card-sub">Daftar semua user yang fitur berbayarnya sedang aktif (bayar QRIS maupun pakai kode referral).</div>
     </div>
     <div id="admin-active-members-list"><div style="padding:24px; text-align:center; color:var(--text3); font-size:11px;"><i class=rhn-ld></i>Memuat member aktif...</div></div>
+  </div>
+
+  <div class="card" id="admin-own">
+    <div class="card-head">
+      <div class="card-title" style="color: var(--gold);">🏠 Dashboard Admin (Link rhncapital.online)</div>
+      <div class="card-sub">Client yang daftar lewat link utama / unduhan, langsung tercatat di admin (bukan di IB mana pun). Data realtime.</div>
+    </div>
+    <div id="admin-own-root"><div style="padding:24px; text-align:center; color:var(--text3); font-size:11px;"><i class="rhn-ld"></i>Memuat dashboard admin...</div></div>
   </div>
 
   <div class="card">
@@ -7913,7 +7936,45 @@ window.startAdminIBLive = function () {
         const el = document.getElementById('admin-ib-root'); if (el) el.innerHTML = '<div class="ib-empty" style="color:var(--red2);">Gagal memuat: ' + ibEsc(e.message) + '</div>';
     }));
 };
+window.drawAdminOwn = function () {
+    const el = document.getElementById('admin-own-root'); if (!el || !window.__isAdmin) return;
+    const st = window.__adminOwn || { users: [], clicks: 0 }, now = Date.now();
+    const link = (window.IB_BASE_URL || '').trim() || location.href.split('#')[0].split('?')[0];
+    const list = st.users.slice().sort((a, b) => String(b.joinedAt || '').localeCompare(String(a.joinedAt || '')));
+    const act = list.filter(u => u.subscriptionExpiry && new Date(u.subscriptionExpiry).getTime() > now).length;
+    const rows = list.slice(0, 100).map(u => {
+        const on = u.subscriptionExpiry && new Date(u.subscriptionExpiry).getTime() > now;
+        const nm = u.nama || (u.email || '').split('@')[0] || '-';
+        return '<div class="ao-it"><div class="ao-av">' + escapeHTML((nm[0] || '?').toUpperCase()) + '</div><div style="min-width:0;"><div class="ao-t">' + escapeHTML(nm) + '</div><div class="ao-s">' + escapeHTML(u.email || '-') + ' • Daftar ' + ibDay(u.joinedAt) + '<br>' + (u.subscriptionExpiry ? 'Aktif sampai ' + ibDay(u.subscriptionExpiry) : 'Belum berlangganan') + '</div></div><div class="ao-st">' + (on ? '<span class="ib-pill ok">AKTIF</span>' : '<span class="ib-pill wait">BELUM AKTIF</span>') + '</div></div>';
+    }).join('');
+    el.innerHTML = '<div class="ao-lbl">Link Utama</div><div class="ao-link"><input type="text" readonly id="admin-own-link" value="' + escapeHTML(link) + '"><button class="ao-btn" onclick="window.adminOwnCopy()">📋 SALIN</button></div>'
+        + '<div class="ao-m"><span class="l">Client Terdaftar</span><b class="v">' + list.length + '</b></div>'
+        + '<div class="ao-m"><span class="l">Client Aktif</span><b class="v">' + act + '</b></div>'
+        + '<div class="ao-m"><span class="l">Tidak Bayar</span><b class="v">' + (list.length - act) + '</b></div>'
+        + '<div class="ao-m"><span class="l">Klik Hari Ini <span class="ao-live">● LIVE</span></span><b class="v">' + st.clicks + '</b></div>'
+        + '<div style="margin-top:8px;">' + (rows || '<div style="padding:16px; text-align:center; color:var(--text3); font-size:11px;">Belum ada client yang daftar lewat link utama.</div>') + '</div>';
+};
+window.adminOwnCopy = function () {
+    const link = (window.IB_BASE_URL || '').trim() || location.href.split('#')[0].split('?')[0];
+    const ok = () => window.showSaveSuccess('Link Disalin!', 900);
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(ok).catch(() => {});
+    else { const i = document.getElementById('admin-own-link'); if (i) { i.select(); document.execCommand('copy'); ok(); } }
+};
+window.startAdminOwnLive = function () {
+    if (window.__adminOwnLive || !window.__isAdmin) return; window.__adminOwnLive = true;
+    window.__adminOwn = { users: [], clicks: 0 };
+    const adm = 'rehantop245@gmail.com';
+    try {
+        onSnapshot(collection(db, 'users'), s => {
+            window.__adminOwn.users = s.docs.map(x => Object.assign({ id: x.id }, x.data())).filter(u => String(u.email || '').toLowerCase() !== adm && !u.ibReferredBy && !u.ibReferredByCode);
+            window.drawAdminOwn();
+        }, () => { window.__adminOwnLive = false; });
+        const dk = new Date(Date.now() + 25200000).toISOString().slice(0, 10).replace(/-/g, '');
+        onSnapshot(doc(db, 'downloadClicks', dk), s => { window.__adminOwn.clicks = s.exists() ? (Number(s.data().clicks) || 0) : 0; window.drawAdminOwn(); }, () => {});
+    } catch (e) { window.__adminOwnLive = false; }
+};
 window.startAdminLiveSections = function () {
+    try { window.startAdminOwnLive(); } catch (e) {}
     if (window.__adminSecLive || !window.__isAdmin) return; window.__adminSecLive = true;
     const mk = (q, fn) => { let first = true, t = null; onSnapshot(q, () => { if (first) { first = false; return; } clearTimeout(t); t = setTimeout(() => { try { window[fn](true); } catch (e) {} }, 300); }, () => {}); };
     try { mk(query(collection(db, 'subscriptionRequests'), where('status', '==', 'pending')), 'loadAdminSubscriptionRequests'); } catch (e) {}
@@ -8951,7 +9012,7 @@ async function trySyncOfflineRegistrations() {
             const cred = await createUserWithEmailAndPassword(auth, entry.email, pass);
             try {
                 await updateProfile(cred.user, { displayName: entry.nama || '' });
-                await setDoc(doc(db, 'users', cred.user.uid), { email: cred.user.email, nama: entry.nama || '', umur: entry.umur || '', jenisKelamin: entry.gender || '' }, { merge: true });
+                await setDoc(doc(db, 'users', cred.user.uid), { email: cred.user.email, nama: entry.nama || '', umur: entry.umur || '', jenisKelamin: entry.gender || '', joinedAt: new Date().toISOString() }, { merge: true });
                 if (entry.pin) { await setDoc(doc(db, 'users', cred.user.uid, 'settings', 'security'), { pin: entry.pin }, { merge: true }); }
             } catch(eProfil) { console.error('Gagal menyinkronkan profil akun offline', eProfil); }
             try { if (typeof window.attachIBReferral === 'function') await window.attachIBReferral(cred.user, true); } catch (eIB) {}
@@ -9026,7 +9087,7 @@ window.doAuth = async function() {
             const cred = await withAuthTimeout(createUserWithEmailAndPassword(auth, email, pass), 15000, 'Proses daftar terlalu lama. Cek koneksi lalu coba lagi.');
             try {
                 await updateProfile(cred.user, { displayName: nama });
-                await setDoc(doc(db, 'users', cred.user.uid), { email: cred.user.email, nama: nama, umur: umur, jenisKelamin: gender }, { merge: true });
+                await setDoc(doc(db, 'users', cred.user.uid), { email: cred.user.email, nama: nama, umur: umur, jenisKelamin: gender, joinedAt: new Date().toISOString() }, { merge: true });
                 try { if (typeof window.attachIBReferral === 'function') window.attachIBReferral(cred.user, true); } catch (eIB) {}
             } catch(eProfil) { console.error('Gagal menyimpan nama akun', eProfil); }
             cacheOfflineCredential(email, pass, { uid: cred.user.uid, nama: nama, umur: umur, gender: gender }, false);
