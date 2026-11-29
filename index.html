@@ -9620,8 +9620,47 @@ window.rhnApplyIbHide = function(c, uid) {
     } catch (e) { return false; }
 };
 
+window.rhnVerifyPassForPin = async function() {
+    if (!currentUser || typeof currentUser.providerData === 'undefined') { Swal.fire({ background: 'var(--card)', color: 'var(--text)', icon: 'info', title: 'Belum Terhubung', text: 'Tunggu koneksi ke server sebentar lalu coba lagi.' }); return false; }
+        const sw0 = { background: 'var(--card)', color: 'var(--text)' }, K0 = 'rhn_pinchg_' + currentUser.uid, MAXN = 3, CD = 30;
+        const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+        const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+        const lockLeft = () => Math.max(0, Math.ceil(((parseInt(lsGet(K0 + '_lock') || '0', 10) || 0) - Date.now()) / 1000));
+        const setLock = () => { lsSet(K0 + '_lock', String(Date.now() + CD * 1000)); lsSet(K0 + '_n', '0'); };
+        const showCooldown = () => { let iv = null; return Swal.fire({ ...sw0, icon: 'warning', title: 'Tunggu Sebentar', html: 'Terlalu banyak sandi salah. Coba lagi dalam <b id="pc-cd">' + lockLeft() + '</b> detik.', timer: lockLeft() * 1000, timerProgressBar: true, confirmButtonColor: 'var(--gold)', confirmButtonText: 'OK', didOpen: () => { iv = setInterval(() => { const e = document.getElementById('pc-cd'); if (e) e.textContent = lockLeft(); }, 250); }, willClose: () => { if (iv) clearInterval(iv); } }); };
+        if (lockLeft() > 0) { await showCooldown(); return false; }
+        const hasPass0 = (currentUser.providerData || []).some(p => p.providerId === 'password');
+        if (hasPass0) {
+            const vr = await Swal.fire({ ...sw0, title: 'Verifikasi Sandi', text: 'Masukkan kata sandi akunmu untuk mengganti PIN', input: 'password', inputAttributes: { autocapitalize: 'off', autocomplete: 'current-password' }, showCancelButton: true, confirmButtonText: 'LANJUT', cancelButtonText: 'Batal', confirmButtonColor: 'var(--gold)', cancelButtonColor: 'var(--bg3)', showLoaderOnConfirm: true, allowOutsideClick: () => !Swal.isLoading(),
+                preConfirm: async (pw) => {
+                    if (lockLeft() > 0) { Swal.showValidationMessage('Tunggu ' + lockLeft() + ' detik lagi.'); return false; }
+                    if (!pw) { Swal.showValidationMessage('Sandi wajib diisi.'); return false; }
+                    try {
+                        await reauthenticateWithCredential(currentUser, EmailAuthProvider.credential(currentUser.email, pw));
+                        lsSet(K0 + '_n', '0'); return true;
+                    } catch (e) {
+                        if (e.code === 'auth/network-request-failed') { Swal.showValidationMessage('Tidak ada koneksi internet.'); return false; }
+                        const wrong = e.code === 'auth/wrong-password' || e.code === 'auth/invalid-credential' || e.code === 'auth/invalid-login-credentials';
+                        if (e.code === 'auth/too-many-requests') { setLock(); Swal.showValidationMessage('Terlalu banyak percobaan. Tunggu ' + CD + ' detik.'); return false; }
+                        if (!wrong) { Swal.showValidationMessage(e.message || 'Gagal verifikasi sandi.'); return false; }
+                        const c = (parseInt(lsGet(K0 + '_n') || '0', 10) || 0) + 1;
+                        if (c >= MAXN) { setLock(); Swal.showValidationMessage('Sandi salah ' + MAXN + ' kali. Tunggu ' + CD + ' detik.'); }
+                        else { lsSet(K0 + '_n', String(c)); Swal.showValidationMessage('Sandi salah. Sisa percobaan: ' + (MAXN - c)); }
+                        return false;
+                    }
+                }
+            });
+            if (!vr.isConfirmed) return false;
+        } else {
+            try { await reauthenticateWithPopup(currentUser, new GoogleAuthProvider()); }
+            catch (e) { Swal.fire({ ...sw0, icon: 'error', title: 'Verifikasi Gagal', text: e.message || 'Gagal verifikasi akun.' }); return false; }
+        }
+    return true;
+};
+
 window.changePinInApp = async function() { 
     if (!currentUser) return; 
+    if (!(await window.rhnVerifyPassForPin())) return;
     const { value: newPin } = await Swal.fire({ title: 'Ganti PIN Keamanan', text: 'Masukkan 6 angka PIN baru kamu', input: 'password', didOpen: window.rhnSwalKeypad, inputAttributes: { inputmode: 'numeric', maxlength: 6, style: 'text-align: center; letter-spacing: 10px; font-size: 24px;', autofocus: true }, background: 'var(--card)', color: 'var(--text)', confirmButtonColor: 'var(--gold)', confirmButtonText: 'SIMPAN PIN BARU', showCancelButton: true, cancelButtonText: 'Batal', cancelButtonColor: 'var(--bg3)' }); 
     if (newPin && newPin.length === 6) { 
         try { 
@@ -9921,10 +9960,27 @@ window.verifyPin = async function() {
         const uid = currentUser ? currentUser.uid : localStorage.getItem('last_uid_rhn'); 
         if (!uid) return; 
         
+        // Cooldown PIN salah: 3x salah = kunci 30 detik (tersimpan, tidak hilang walau aplikasi ditutup)
+        const __lk = 'rhn_pinfail_' + uid, __PL_MAX = 3, __PL_CD = 30;
+        const __lsg = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+        const __lss = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+        const __left = () => Math.max(0, Math.ceil(((parseInt(__lsg(__lk + '_lock') || '0', 10) || 0) - Date.now()) / 1000));
+        const __showLock = () => {
+            const pe0 = document.getElementById('app-pin'); pe0.value = '';
+            errEl.style.display = 'block'; errEl.textContent = 'Terlalu banyak PIN salah. Coba lagi dalam ' + __left() + ' detik.';
+            if (window.__pinLockIv) return;
+            window.__pinLockIv = setInterval(() => {
+                const l = __left();
+                if (l <= 0) { clearInterval(window.__pinLockIv); window.__pinLockIv = null; errEl.style.display = 'none'; errEl.textContent = ''; }
+                else errEl.textContent = 'Terlalu banyak PIN salah. Coba lagi dalam ' + l + ' detik.';
+            }, 250);
+        };
+        if (__left() > 0) { __showLock(); return; }
+        
         let localPin = localStorage.getItem('local_pin_rhn');
         const __pinMatch = () => window.__pinCloudOk ? (pinInput === window.userCloudPin) : (pinInput === localPin || pinInput === window.userCloudPin);
         // FAST: PIN diketik lebih cepat dari data keamanan -> tunggu data siap dulu, bukan langsung "PIN Salah!"
-        if (!__pinMatch() && !window.__pinCloudOk && navigator.onLine && !window.__offlineSession) {
+        if (!__pinMatch() && !window.__pinCloudOk && !localPin && navigator.onLine && !window.__offlineSession) {
             if (window.__pinWaiting) return;
             window.__pinWaiting = true;
             try {
@@ -9940,11 +9996,15 @@ window.verifyPin = async function() {
 
         if (__pinMatch()) { 
 
+ __lss(__lk + '_n', '0');
             window.appUnlocked = true;
             unlockApp(); 
             if (window.__armWelcome) window.__armWelcome();
         } else { 
-            errEl.textContent = 'PIN Salah!'; errEl.style.display = 'block'; 
+            const __c = (parseInt(__lsg(__lk + '_n') || '0', 10) || 0) + 1;
+            if (__c >= __PL_MAX) { __lss(__lk + '_lock', String(Date.now() + __PL_CD * 1000)); __lss(__lk + '_n', '0'); if (navigator.vibrate) navigator.vibrate([30, 50, 30]); __showLock(); return; }
+            __lss(__lk + '_n', String(__c));
+            errEl.textContent = 'PIN Salah! Sisa percobaan: ' + (__PL_MAX - __c); errEl.style.display = 'block'; 
             document.getElementById('app-pin').value = ''; 
             document.getElementById('app-pin').classList.add('shake-error'); 
             setTimeout(() => document.getElementById('app-pin').classList.remove('shake-error'), 400); 
@@ -10072,6 +10132,7 @@ window.resetAccount = function() { Swal.fire({ title: 'Ganti Akun?', text: "Lu h
 window.resetPinFromLogin = async function() { 
     const uid = currentUser ? currentUser.uid : localStorage.getItem('last_uid_rhn'); 
     if (!uid) { return Swal.fire({icon: 'error', title: 'Belum Login', text: 'Tunggu proses ke server sebentar', background: 'var(--card)', color: 'var(--text)'}); } 
+    if (!(await window.rhnVerifyPassForPin())) return;
     const { value: newPin } = await Swal.fire({ title: 'Reset PIN', text: 'Masukkan 6 angka PIN baru kamu', input: 'password', didOpen: window.rhnSwalKeypad, inputAttributes: { inputmode: 'numeric', maxlength: 6, style: 'text-align: center; letter-spacing: 10px; font-size: 24px;', autofocus: true }, background: 'var(--card)', color: 'var(--text)', confirmButtonColor: 'var(--gold)', confirmButtonText: 'SIMPAN PIN BARU', showCancelButton: true, cancelButtonText: 'Batal', cancelButtonColor: 'var(--bg3)' }); 
     if (newPin && newPin.length === 6) { 
         try { 
