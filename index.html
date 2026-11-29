@@ -1331,7 +1331,7 @@ body.swal2-toast-shown .swal2-container.swal2-backdrop-show,body.swal2-toast-sho
     // --- FIX SPLASH SCREEN (DIBUAT AGAK LAMA DAN SMOOTH) ---
     setTimeout(function() {
       const splash = document.getElementById('splash-screen');
-      if (splash) {
+      if (splash && !window.__keepUnlock) {
         splash.classList.add('splash-exit');
         setTimeout(() => { splash.style.display = 'none'; }, 800); // 800ms tunggu animasi kelar
       }
@@ -4384,6 +4384,13 @@ html, body { overscroll-behavior-y: none !important; overscroll-behavior: none !
   const lastUid = localStorage.getItem('last_uid_rhn');
   const localPin = localStorage.getItem('local_pin_rhn');
   window.appUnlocked = false; 
+  // Sesi tetap terbuka: kalau aplikasi tertutup tanpa sengaja, buka lagi langsung masuk (tanpa splash & PIN) selama data HP tidak dihapus
+  window.__keepUnlock = false;
+  try { window.__keepUnlock = !!(lastUid && localPin && localStorage.getItem('rhn_keep_unlock') === lastUid); } catch (e) {}
+  if (window.__keepUnlock) {
+      const __sp = document.getElementById('splash-screen'); if (__sp) __sp.style.display = 'none';
+      const __au = document.getElementById('auth-screen'); if (__au) __au.style.display = 'none';
+  }
 
   window.forceFocusPin = () => {
       // FAST: fokus PIN tidak lagi ditahan splash, supaya PIN yang diketik cepat langsung terbaca
@@ -4410,7 +4417,7 @@ html, body { overscroll-behavior-y: none !important; overscroll-behavior: none !
       pe.focus();
   }, true);
 
-  if (lastUid) {
+  if (lastUid && !window.__keepUnlock) {
      document.addEventListener("DOMContentLoaded", () => {
          try {
              const __n0 = localStorage.getItem('rhn_dispname_' + lastUid);
@@ -4445,6 +4452,7 @@ window.resetIdle = function() {
     if (window.idleTimer) clearTimeout(window.idleTimer);
     if (typeof extraPrefs !== 'undefined' && extraPrefs.ext_autolock === 'on' && window.appUnlocked) {
         window.idleTimer = setTimeout(() => {
+            try { localStorage.removeItem('rhn_keep_unlock'); } catch (e) {}
             window.appUnlocked = false;
             document.getElementById('app-screen').style.display = 'none';
             document.getElementById('pin-screen').style.display = 'flex';
@@ -9620,18 +9628,46 @@ window.rhnApplyIbHide = function(c, uid) {
     } catch (e) { return false; }
 };
 
+window.rhnPwStyle = function() {
+    if (document.getElementById('rhn-pw-style')) return;
+    const st = document.createElement('style'); st.id = 'rhn-pw-style';
+    st.textContent = '.rhn-pw-pop{border:1px solid rgba(251,191,36,.45)!important;border-radius:28px!important;background:linear-gradient(180deg,var(--card),var(--bg2,#0f1117))!important;box-shadow:0 24px 70px rgba(0,0,0,.65),0 0 44px rgba(251,191,36,.14)!important;padding-bottom:22px!important}' +
+        '.rhn-pw-pop .swal2-title{font-weight:800!important;letter-spacing:.2px}' +
+        '.rhn-pw-ic{border-color:rgba(251,191,36,.55)!important;background:rgba(251,191,36,.08)!important;box-shadow:0 0 28px rgba(251,191,36,.25)}' +
+        '.rhn-pw-sub{font-size:13px;line-height:1.55;color:var(--text2,#9ca3af);margin:0 10px 14px}' +
+        '.rhn-pw-dots{display:flex;gap:8px;justify-content:center;margin:0 0 6px}' +
+        '.rhn-pw-dots i{width:38px;height:6px;border-radius:99px;background:var(--border2,#333);transition:background .25s,box-shadow .25s}' +
+        '.rhn-pw-dots i.on{background:#ef4444;box-shadow:0 0 12px rgba(239,68,68,.7)}' +
+        '.rhn-pw-pop .swal2-input{border-radius:16px!important;border:1.5px solid var(--border2,#333)!important;background:var(--bg,#0b0d12)!important;color:var(--text,#fff)!important;text-align:center;letter-spacing:4px;font-size:18px!important;transition:border-color .2s,box-shadow .2s}' +
+        '.rhn-pw-pop .swal2-input:focus{border-color:var(--gold,#fbbf24)!important;box-shadow:0 0 0 4px rgba(251,191,36,.15)!important}' +
+        '.rhn-pw-err{background:rgba(239,68,68,.12)!important;color:#fca5a5!important;border:1px solid rgba(239,68,68,.4)!important;border-radius:16px!important;margin:14px 22px 0!important;padding:11px 14px!important;font-size:12.5px!important;font-weight:700!important;justify-content:center}' +
+        '.rhn-pw-err::before{background:#ef4444!important;color:#fff!important}' +
+        '.rhn-pw-pop .swal2-confirm{border-radius:16px!important;font-weight:800!important;padding:12px 26px!important;color:#000!important}' +
+        '.rhn-pw-pop .swal2-cancel{border-radius:16px!important;font-weight:700!important}' +
+        '.rhn-pw-cd{font-size:44px;font-weight:800;color:var(--gold,#fbbf24);line-height:1.1;margin:6px 0 2px;font-variant-numeric:tabular-nums}' +
+        '@keyframes rhnPwShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-9px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(4px)}}' +
+        '.rhn-pw-shake{animation:rhnPwShake .42s}';
+    document.head.appendChild(st);
+};
+window.rhnPinDoneDialog = function() {
+    window.rhnPwStyle();
+    return Swal.fire({ icon: 'success', title: 'PIN Berhasil Diganti', html: '<div class="rhn-pw-sub">PIN barumu sudah aktif dan tersimpan. Pakai PIN ini saat membuka aplikasi.</div>', background: 'var(--card)', color: 'var(--text)', confirmButtonColor: 'var(--gold)', confirmButtonText: 'OK', timer: 2600, timerProgressBar: true, customClass: { popup: 'rhn-pw-pop' } });
+};
 window.rhnVerifyPassForPin = async function() {
+    window.rhnPwStyle();
     if (!currentUser || typeof currentUser.providerData === 'undefined') { Swal.fire({ background: 'var(--card)', color: 'var(--text)', icon: 'info', title: 'Belum Terhubung', text: 'Tunggu koneksi ke server sebentar lalu coba lagi.' }); return false; }
         const sw0 = { background: 'var(--card)', color: 'var(--text)' }, K0 = 'rhn_pinchg_' + currentUser.uid, MAXN = 3, CD = 30;
         const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
         const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
         const lockLeft = () => Math.max(0, Math.ceil(((parseInt(lsGet(K0 + '_lock') || '0', 10) || 0) - Date.now()) / 1000));
         const setLock = () => { lsSet(K0 + '_lock', String(Date.now() + CD * 1000)); lsSet(K0 + '_n', '0'); };
-        const showCooldown = () => { let iv = null; return Swal.fire({ ...sw0, icon: 'warning', title: 'Tunggu Sebentar', html: 'Terlalu banyak sandi salah. Coba lagi dalam <b id="pc-cd">' + lockLeft() + '</b> detik.', timer: lockLeft() * 1000, timerProgressBar: true, confirmButtonColor: 'var(--gold)', confirmButtonText: 'OK', didOpen: () => { iv = setInterval(() => { const e = document.getElementById('pc-cd'); if (e) e.textContent = lockLeft(); }, 250); }, willClose: () => { if (iv) clearInterval(iv); } }); };
+        const showCooldown = () => { let iv = null; return Swal.fire({ ...sw0, icon: 'warning', title: 'Tunggu Sebentar', html: '<div class="rhn-pw-sub">Terlalu banyak sandi salah. Coba lagi dalam</div><div class="rhn-pw-cd"><span id="pc-cd">' + lockLeft() + '</span> dtk</div>', customClass: { popup: 'rhn-pw-pop', icon: 'rhn-pw-ic' }, timer: lockLeft() * 1000, timerProgressBar: true, confirmButtonColor: 'var(--gold)', confirmButtonText: 'OK', didOpen: () => { iv = setInterval(() => { const e = document.getElementById('pc-cd'); if (e) e.textContent = lockLeft(); }, 250); }, willClose: () => { if (iv) clearInterval(iv); } }); };
         if (lockLeft() > 0) { await showCooldown(); return false; }
         const hasPass0 = (currentUser.providerData || []).some(p => p.providerId === 'password');
         if (hasPass0) {
-            const vr = await Swal.fire({ ...sw0, title: 'Verifikasi Sandi', text: 'Masukkan kata sandi akunmu untuk mengganti PIN', input: 'password', inputAttributes: { autocapitalize: 'off', autocomplete: 'current-password' }, showCancelButton: true, confirmButtonText: 'LANJUT', cancelButtonText: 'Batal', confirmButtonColor: 'var(--gold)', cancelButtonColor: 'var(--bg3)', showLoaderOnConfirm: true, allowOutsideClick: () => !Swal.isLoading(),
+            const dots = () => { const n = parseInt(lsGet(K0 + '_n') || '0', 10) || 0, lk = lockLeft() > 0; return Array.from({ length: MAXN }, (_, i) => '<i class="' + ((lk || i < n) ? 'on' : '') + '"></i>').join(''); };
+            const paintDots = () => { const d = document.getElementById('rhn-pw-dots'); if (d) d.innerHTML = dots(); const inp = Swal.getInput(); if (inp) { inp.classList.remove('rhn-pw-shake'); void inp.offsetWidth; inp.classList.add('rhn-pw-shake'); inp.select(); } };
+            const vr = await Swal.fire({ ...sw0, iconHtml: '<span style="font-size:38px;line-height:1">🔐</span>', customClass: { popup: 'rhn-pw-pop', icon: 'rhn-pw-ic', validationMessage: 'rhn-pw-err' }, title: 'Verifikasi Sandi', html: '<div class="rhn-pw-sub">Demi keamanan, masukkan kata sandi akunmu untuk melanjutkan ganti PIN.</div><div class="rhn-pw-dots" id="rhn-pw-dots">' + dots() + '</div>', input: 'password', inputPlaceholder: 'Kata sandi akun', inputAttributes: { autocapitalize: 'off', autocomplete: 'current-password' }, showCancelButton: true, confirmButtonText: 'LANJUT', cancelButtonText: 'Batal', confirmButtonColor: 'var(--gold)', cancelButtonColor: 'var(--bg3)', showLoaderOnConfirm: true, allowOutsideClick: () => !Swal.isLoading(),
                 preConfirm: async (pw) => {
                     if (lockLeft() > 0) { Swal.showValidationMessage('Tunggu ' + lockLeft() + ' detik lagi.'); return false; }
                     if (!pw) { Swal.showValidationMessage('Sandi wajib diisi.'); return false; }
@@ -9646,6 +9682,7 @@ window.rhnVerifyPassForPin = async function() {
                         const c = (parseInt(lsGet(K0 + '_n') || '0', 10) || 0) + 1;
                         if (c >= MAXN) { setLock(); Swal.showValidationMessage('Sandi salah ' + MAXN + ' kali. Tunggu ' + CD + ' detik.'); }
                         else { lsSet(K0 + '_n', String(c)); Swal.showValidationMessage('Sandi salah. Sisa percobaan: ' + (MAXN - c)); }
+                        setTimeout(paintDots, 0);
                         return false;
                     }
                 }
@@ -9667,7 +9704,7 @@ window.changePinInApp = async function() {
             await window.rhnSavePin(currentUser.uid, newPin); 
             window.userCloudPin = newPin; 
             localStorage.setItem('local_pin_rhn', newPin);
-            window.showSaveSuccess('PIN Berhasil Disimpan!', 1000); 
+            window.rhnPinDoneDialog(); 
         } catch(e) { Swal.fire({icon:'error', title:'Gagal mengubah PIN', text: e.message, background:'var(--card)', color:'var(--text)'}); } 
     } else if (newPin) { Swal.fire({icon:'warning', title:'Gagal, harus 6 digit!', background:'var(--card)', color:'var(--text)'}); } 
 };
@@ -9677,6 +9714,7 @@ window.changePinInApp = async function() {
 // terpanggil untuk membersihkan tampilan — makanya harus direset manual di sini).
 function forceResetToAuthScreen() {
     currentUser = null;
+    try { localStorage.removeItem('rhn_keep_unlock'); } catch (e) {}
     window.__offlineSession = false;
     localStorage.removeItem('last_uid_rhn');
     localStorage.removeItem('local_pin_rhn');
@@ -9750,10 +9788,12 @@ onAuthStateChanged(auth, async user => {
     try { window.__prefPre = getDoc(doc(db, 'users', user.uid, 'settings', 'preferences')).catch(() => null); } catch(e) {}
     try { listenTransactions(user.uid); } catch(e) { console.error(e); }
     document.getElementById('auth-screen').style.display = 'none'; // FIX: Pastikan halaman login tertutup sempurna
+    if (!window.appUnlocked) {
     document.getElementById('app-screen').style.display = 'none';
     document.getElementById('pin-screen').style.display = 'flex';
     document.getElementById('app-pin').style.display = 'block';
     if (!window.pinFocusInterval) window.pinFocusInterval = setInterval(window.forceFocusPin, 200);
+    }
     if (!window.appUnlocked) { document.getElementById('pin-title').textContent = 'Masukkan PIN'; document.getElementById('pin-sub').textContent = 'Keamanan aktif'; document.getElementById('pin-submit-btn').textContent = 'BUKA APLIKASI'; if (window.pinMode !== 'verify_local') window.pinMode = 'verify'; }
     window.rhnStartPinLive(user.uid);
     const secRef = doc(db, 'users', user.uid, 'settings', 'security');
@@ -10062,6 +10102,7 @@ window.showDailyWelcome = async function() {
 };
 
 function unlockApp() { 
+    try { const __ku = currentUser ? currentUser.uid : localStorage.getItem('last_uid_rhn'); if (__ku) localStorage.setItem('rhn_keep_unlock', __ku); } catch (e) {}
     if (window.pinFocusInterval) {
         clearInterval(window.pinFocusInterval);
         window.pinFocusInterval = null;
@@ -10139,13 +10180,54 @@ window.resetPinFromLogin = async function() {
             await window.rhnSavePin(uid, newPin); 
             window.userCloudPin = newPin; 
             localStorage.setItem('local_pin_rhn', newPin);
-            window.showSaveSuccess('PIN Berhasil Disimpan!', 1000); 
+            window.rhnPinDoneDialog(); 
             document.getElementById('app-pin').value = ''; 
         } catch(e) { Swal.fire({icon:'error', title:'Gagal mengubah PIN', text: e.message, background:'var(--card)', color:'var(--text)'}); } 
     } else if (newPin) { Swal.fire({icon:'warning', title:'Gagal, harus 6 digit!', background:'var(--card)', color:'var(--text)'}); } 
 };
 
 document.getElementById('app-pin').addEventListener('input', function(e) { this.value = this.value.replace(/[^0-9]/g, ''); if (this.value.length === 6) { window.verifyPin(); } });
+onAuthStateChanged(auth, function (u) { if (!u) { try { localStorage.removeItem('rhn_keep_unlock'); } catch (e) {} } });
+if (window.__keepUnlock && !window.appUnlocked) { window.appUnlocked = true; try { unlockApp(); } catch (e) { console.error(e); window.appUnlocked = false; } }
+
+// ===== PEMBARUAN KODE: kalau ada versi baru saat aplikasi terbuka, tampilkan popup login ulang =====
+(function rhnUpdateWatch() {
+    if (!/^https?:$/.test(location.protocol)) return;
+    let base = null, shown = false, busy = false;
+    const sig = async () => {
+        const r = await fetch(location.href.split('#')[0], { method: 'HEAD', cache: 'no-store' });
+        if (!r.ok) return null;
+        const v = [r.headers.get('etag'), r.headers.get('last-modified'), r.headers.get('content-length')].join('|');
+        return v === '||' ? null : v;
+    };
+    const popup = () => {
+        window.rhnPwStyle();
+        Swal.fire({ icon: 'info', title: 'Pembaruan Tersedia', html: '<div class="rhn-pw-sub">Versi baru RHN CAPITAL sudah siap. Login ulang sekarang untuk memakai pembaruan terbaru.</div>', background: 'var(--card)', color: 'var(--text)', allowOutsideClick: false, allowEscapeKey: false, confirmButtonColor: 'var(--gold)', confirmButtonText: 'LOGIN ULANG', customClass: { popup: 'rhn-pw-pop' }, showLoaderOnConfirm: true,
+            preConfirm: async () => {
+                try { if ('caches' in window) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } } catch (e) {}
+                try { if (navigator.serviceWorker) { const rg = await navigator.serviceWorker.getRegistrations(); await Promise.all(rg.map(r => r.unregister())); } } catch (e) {}
+                try { localStorage.removeItem('rhn_keep_unlock'); localStorage.removeItem('last_uid_rhn'); localStorage.removeItem('local_pin_rhn'); window.appUnlocked = false; window.userCloudPin = null; await signOut(auth); } catch (e) {}
+                location.reload();
+                return false;
+            } });
+    };
+    async function check() {
+        if (shown || busy || document.hidden || !navigator.onLine) return;
+        busy = true;
+        try {
+            const a = await sig(); if (!a) return;
+            if (base === null) { base = a; return; }
+            if (a === base) return;
+            await new Promise(r => setTimeout(r, 3000));
+            const b = await sig();
+            if (b && b === a && b !== base) { shown = true; popup(); }
+        } catch (e) {} finally { busy = false; }
+    }
+    setInterval(check, 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+    check();
+})();
+
 document.getElementById('app-pin').addEventListener('beforeinput', function(e) { if (e.data && /[^0-9]/.test(e.data)) e.preventDefault(); });
 document.getElementById('app-pin').addEventListener('keydown', function(e) { if (e.key && e.key.length === 1 && !/[0-9]/.test(e.key) && !e.ctrlKey && !e.metaKey) e.preventDefault(); });
 
