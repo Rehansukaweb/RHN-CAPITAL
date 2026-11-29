@@ -10342,7 +10342,7 @@ if (window.__keepUnlock && !window.appUnlocked) { window.appUnlocked = true; try
 // ===== PEMBARUAN KODE: kalau ada versi baru saat aplikasi terbuka, tampilkan popup login ulang =====
 (function rhnUpdateWatch() {
     if (!/^https?:$/.test(location.protocol)) return;
-    let base = null, shown = false, busy = false, lastOk = 0;
+    let base = null, baseH = null, shown = false, busy = false, lastOk = 0;
     const toast = (icon, title) => { try { Swal.fire({ toast: true, position: 'top', icon: icon, title: title, timer: 2600, timerProgressBar: true, showConfirmButton: false, background: 'var(--card)', color: 'var(--text)' }); } catch (e) {} };
     const paintUpd = (txt) => { const el = document.getElementById('upd-status-sub'); if (el) el.textContent = txt; };
     const sig = async () => {
@@ -10350,6 +10350,15 @@ if (window.__keepUnlock && !window.appUnlocked) { window.appUnlocked = true; try
         if (!r.ok) return null;
         const v = [r.headers.get('etag'), r.headers.get('last-modified'), r.headers.get('content-length')].join('|');
         return v === '||' ? null : v;
+    };
+    const bodyHash = async () => {
+        try {
+            const r = await fetch(location.href.split('#')[0], { cache: 'no-store' });
+            if (!r.ok) return null;
+            const t = await r.text(); let h = 2166136261;
+            for (let k = 0; k < t.length; k++) { h ^= t.charCodeAt(k); h = Math.imul(h, 16777619); }
+            return t.length + ':' + (h >>> 0);
+        } catch (e) { return null; }
     };
     const popup = () => {
         window.rhnPwStyle();
@@ -10373,11 +10382,16 @@ if (window.__keepUnlock && !window.appUnlocked) { window.appUnlocked = true; try
             const a = await sig();
             if (!a) { if (manual) toast('info', 'Server tidak memberi info versi'); return; }
             const t = new Date().toLocaleTimeString('id-ID');
-            if (base === null) { base = a; lastOk = Date.now(); paintUpd('Versi terbaru \u2713 dicek ' + t); if (manual) toast('success', 'Sudah versi terbaru'); return; }
+            if (base === null) { base = a; baseH = await bodyHash(); lastOk = Date.now(); paintUpd('Versi terbaru \u2713 dicek ' + t); if (manual) toast('success', 'Sudah versi terbaru'); return; }
             if (a === base) { lastOk = Date.now(); paintUpd('Versi terbaru \u2713 dicek ' + t); if (manual) toast('success', 'Sudah versi terbaru'); return; }
             await new Promise(r => setTimeout(r, 1200));
             const b = await sig();
-            if (b && b === a && b !== base) { shown = true; paintUpd('Ada pembaruan, login ulang sekarang'); popup(); }
+            if (b && b === a && b !== base) {
+                if (baseH === null) { baseH = await bodyHash(); base = b; return; }
+                const h = await bodyHash();
+                if (h && h !== baseH) { shown = true; paintUpd('Ada pembaruan, login ulang sekarang'); popup(); }
+                else if (h) { base = b; lastOk = Date.now(); paintUpd('Versi terbaru \u2713 dicek ' + t); }
+            }
         } catch (e) { if (manual) toast('error', 'Gagal mengecek pembaruan'); }
         finally { busy = false; if (btn) { btn.disabled = false; btn.textContent = 'CEK SEKARANG'; } }
     }
