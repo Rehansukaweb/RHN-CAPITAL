@@ -182,6 +182,7 @@ body, button, a, .nav-btn, .t-btn, .p-btn, .theme-btn, .setting-btn, .logout-btn
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
+[onclick], select, input, label, summary, .set-action, .auth-btn { touch-action: manipulation; }
 button, .nav-btn, .t-btn, .p-btn, .theme-btn, .setting-btn, .logout-btn,
 .submit-btn, .export-btn, .w-card, .recent-item, .m-card, .nav-ext-btn,
 .status-pill, .calc-curr-item {
@@ -4076,6 +4077,13 @@ html, body { overscroll-behavior-y: none !important; overscroll-behavior: none !
     </div>
     <div class="set-item">
       <div>
+        <div class="set-label">Notifikasi</div>
+        <div class="set-sub" id="notif-status-sub">-</div>
+      </div>
+      <button class="set-action" id="notif-enable-btn" onclick="window.aktifkanNotifikasi()">AKTIFKAN NOTIFIKASI</button>
+    </div>
+    <div class="set-item">
+      <div>
         <div class="set-label">Ubah PIN Keamanan</div>
         <div class="set-sub">Ganti 6 digit PIN tanpa perlu keluar (logout)</div>
       </div>
@@ -4404,6 +4412,14 @@ html, body { overscroll-behavior-y: none !important; overscroll-behavior: none !
 
   if (lastUid) {
      document.addEventListener("DOMContentLoaded", () => {
+         try {
+             const __n0 = localStorage.getItem('rhn_dispname_' + lastUid);
+             if (__n0) {
+                 document.getElementById('user-name').textContent = __n0;
+                 const __a0 = document.getElementById('user-avatar');
+                 if (__a0) { __a0.style.fontWeight = '800'; __a0.style.fontSize = '16px'; __a0.textContent = __n0.charAt(0).toUpperCase(); }
+             }
+         } catch (e) {}
          document.getElementById('auth-screen').style.display = 'none';
          document.getElementById('pin-screen').style.display = 'flex';
          document.getElementById('app-pin').style.display = 'block';
@@ -5029,30 +5045,35 @@ window.refreshQrisStatus = function() {
 setTimeout(() => window.refreshQrisStatus(), 0);
 
 window.promptInputQris = async function() {
-    const { value: qrisString } = await Swal.fire({
-        title: 'Input Data QRIS Statis',
-        input: 'textarea',
-        inputPlaceholder: 'Tempel teks payload kode QRIS lu di sini...',
-        inputValue: window.userQrisBase || "",
-        background: 'var(--card)', color: 'var(--text)',
-        showCancelButton: true,
-        confirmButtonColor: 'var(--gold)',
-        confirmButtonText: 'SIMPAN',
+    const file = await new Promise(res => {
+        const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.style.display = 'none';
+        inp.onchange = () => { const f = inp.files && inp.files[0]; inp.remove(); res(f || null); };
+        inp.addEventListener('cancel', () => { inp.remove(); res(null); });
+        document.body.appendChild(inp); inp.click();
     });
-
-    if (qrisString) {
-        window.userQrisBase = qrisString.trim(); window.refreshQrisStatus();
-        if(currentUser) {
-            try {
-                await setDoc(doc(db, 'users', currentUser.uid, 'settings', 'preferences'), {
-                    userQrisBase: window.userQrisBase
-                }, { merge: true });
-                window.showSaveSuccess('Data QRIS Tersimpan!', 800);
-            } catch(e) {
-                Swal.fire({icon: 'error', title: 'Gagal Menyimpan', text: e.message, background: 'var(--card)', color: 'var(--text)'});
-            }
+    if (!file) return;
+    const dlg = (icon, title, text) => Swal.fire({ icon: icon, title: title, text: text, background: 'var(--card)', color: 'var(--text)' });
+    if (typeof Html5Qrcode === 'undefined') return dlg('error', 'Scanner Tidak Tersedia', 'Library pembaca QR gagal dimuat, cek koneksi internet.');
+    const hold = document.createElement('div'); hold.id = 'qris-scan-tmp'; hold.style.cssText = 'position:fixed;left:-9999px;top:0;width:320px;height:320px;overflow:hidden;';
+    document.body.appendChild(hold);
+    let txt = '';
+    try { const sc = new Html5Qrcode('qris-scan-tmp'); txt = await sc.scanFile(file, false); try { sc.clear(); } catch (e) {} } catch (e) { txt = ''; }
+    hold.remove();
+    txt = String(txt || '').trim();
+    if (txt.length < 20 || !txt.startsWith('00')) return dlg('error', 'QRIS Tidak Terbaca', 'Gambar bukan kode QRIS yang valid. Pakai gambar QRIS yang jelas dan tidak terpotong.');
+    window.userQrisBase = txt; window.refreshQrisStatus();
+    if (currentUser) {
+        try {
+            await setDoc(doc(db, 'users', currentUser.uid, 'settings', 'preferences'), {
+                userQrisBase: window.userQrisBase
+            }, { merge: true });
+            window.showSaveSuccess('QRIS Terbaca & Tersimpan!', 800);
+        } catch(e) {
+            Swal.fire({icon: 'error', title: 'Gagal Menyimpan', text: e.message, background: 'var(--card)', color: 'var(--text)'});
         }
     }
+    const nm = document.getElementById('qris-nominal');
+    if (nm && nm.value) window.generateQris();
 };
 
 window.__generateQrisCore = function() {
@@ -6157,6 +6178,8 @@ window.checkSubscriptionStatus = function(uid) {
         try { const pj = localStorage.getItem('rhn_ib_off_pending_' + uid); if (pj && !window.__ibOffRetry) { window.__ibOffRetry = true; const po = JSON.parse(pj); window.creditIBOfflineLink(po.code, po.days, po.life).finally(() => { window.__ibOffRetry = false; }); } } catch (e) {}
 
         renderSubsStatusWidgets(data, isActive);
+        window.__subsLastData = { subscriptionExpiry: data.subscriptionExpiry || null, subscriptionStatus: data.subscriptionStatus || null, subscriptionPlan: data.subscriptionPlan || null, subscriptionPending: data.subscriptionPending ? { planLabel: data.subscriptionPending.planLabel || '' } : null, subscriptionLinkPending: data.subscriptionLinkPending ? { planLabel: data.subscriptionLinkPending.planLabel || '' } : null };
+        try { localStorage.setItem('rhn_subs_cache_' + uid, JSON.stringify(window.__subsLastData)); } catch (e) {}
 
         if (isActive) {
             if (!window.__subsAddMode) document.getElementById('subscribe-screen').style.display = 'none';
@@ -6215,6 +6238,15 @@ function renderSubsStatusWidgets(data, isActive) {
         el.innerHTML = `<div><div class="set-label">Status Langganan</div><div class="set-sub">${expiryStr ? 'Sudah berakhir, silakan perpanjang' : 'Belum berlangganan'}</div></div><span class="subs-status-pill expired">● NONAKTIF</span>`;
     }
 }
+
+window.__subsTick = function() {
+    const d = window.__subsLastData; if (!d) return;
+    const ex = d.subscriptionExpiry, act = !!(ex && new Date(ex).getTime() > Date.now());
+    const sig = act + '|' + (ex && act ? Math.ceil((new Date(ex).getTime() - Date.now()) / 86400000) : '') + '|' + JSON.stringify(d);
+    if (sig !== window.__subsSig) { window.__subsSig = sig; renderSubsStatusWidgets(d, act); }
+    if (window.__subsIsActive && !act && currentUser && !window.__isAdmin && !window.__subsExpRe) { window.__subsExpRe = true; window.checkSubscriptionStatus(currentUser.uid); setTimeout(() => { window.__subsExpRe = false; }, 5000); }
+};
+setInterval(() => { try { window.__subsTick(); } catch (e) {} }, 1000);
 
 window.bukaLayarLangganan = function() {
     if (typeof window.refreshSubsIBBox === 'function') window.refreshSubsIBBox();
@@ -9996,6 +10028,8 @@ function unlockApp() {
         if (window.__isAdmin && typeof window.loadAdminIB === 'function') { window.loadAdminIB(); }
         if (window.__isAdmin && typeof window.loadAdminStorage === 'function') { window.loadAdminStorage(); }
         if (typeof window.checkSubscriptionStatus === 'function') { window.checkSubscriptionStatus(currentUser.uid); }
+        try { const __sc = JSON.parse(localStorage.getItem('rhn_subs_cache_' + currentUser.uid) || 'null'); if (__sc) { window.__subsLastData = __sc; window.__subsTick(); } } catch (e) {}
+        try { setSyncStatus(navigator.onLine); } catch (e) {}
         listenTransactions(currentUser.uid); 
         setTimeout(() => { window.checkAutoBackup(); window.updateBackupInfoLabel(); }, 1500);
     } else {
@@ -16417,6 +16451,30 @@ window.RHN_VAPID_KEY = window.RHN_VAPID_KEY || 'BJ3O02TF962tjt7CKgLqkdF5hy_Eyt0f
         } catch (e) { try { new Notification(title, opts); return true; } catch (_) { return false; } }
     }
     window.rhnNotify = show;
+
+    window.aktifkanNotifikasi = async function () {
+        if (!supported) { Swal.fire({ icon: 'info', title: 'Tidak Didukung', text: 'Perangkat ini tidak mendukung notifikasi.', background: 'var(--card)', color: 'var(--text)' }); return; }
+        if (Notification.permission === 'default') { try { await Notification.requestPermission(); } catch (e) {} }
+        if (Notification.permission === 'granted') {
+            const bn = document.getElementById('rhn-notif-banner'); if (bn) bn.remove();
+            show('Notifikasi aktif 🎉', 'Kamu akan dapat info penting dari RHN CAPITAL.', 'rhn-welcome'); registerPush();
+        } else {
+            Swal.fire({ icon: 'info', title: 'Izin Belum Aktif', text: 'Buka Info Aplikasi > Notifikasi, aktifkan, lalu kembali ke sini. Otomatis aktif.', background: 'var(--card)', color: 'var(--text)' });
+        }
+        paintNotif();
+    };
+    let __nfPrev = null;
+    function paintNotif() {
+        const sub = document.getElementById('notif-status-sub'), bt = document.getElementById('notif-enable-btn');
+        if (!sub || !bt) return;
+        const pm = supported ? Notification.permission : 'unsupported';
+        if (pm === 'granted' && __nfPrev === 'default') { registerPush(); }
+        __nfPrev = pm;
+        sub.textContent = pm === 'granted' ? 'Aktif' : (pm === 'denied' ? 'Diblokir, aktifkan lewat Info Aplikasi' : (pm === 'unsupported' ? 'Tidak didukung perangkat ini' : 'Belum aktif'));
+        bt.textContent = pm === 'granted' ? 'AKTIF ✓' : 'AKTIFKAN NOTIFIKASI';
+        bt.disabled = pm === 'granted' || pm === 'unsupported';
+    }
+    setInterval(paintNotif, 1000);
 
     async function registerPush() {
         const vapid = window.RHN_VAPID_KEY;
