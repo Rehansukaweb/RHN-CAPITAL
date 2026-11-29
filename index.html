@@ -1522,7 +1522,9 @@ body.light-mode #page-ib .ib-pill.wait { color: #B45309; } body.light-mode #page
 /* --- HP kecil --- */
 @media (max-width: 560px) {
   #page-ib .ibx-it { grid-template-columns: 42px minmax(0,1fr); }
-  #page-ib .ibx-sd { grid-column: 2; flex-direction: row; justify-content: space-between; align-items: center; width: 100%; text-align: left; }
+  #page-ib .ibx-sd { grid-column: 2; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 6px 8px; width: 100%; text-align: left; }
+  #page-ib .ibx-sd .s { flex: 1 1 100%; order: 2; }
+  #page-ib .ibx-sd .ibx-del { order: 3; margin-top: 0 !important; white-space: nowrap; }
   #page-ib .ibx-big { font-size: 25px; }
   #page-ib .ibx-perks { grid-template-columns: 1fr; }
   #page-ib .ibx-perks > div { flex-direction: row; justify-content: flex-start; text-align: left; padding: 12px 14px; }
@@ -6706,7 +6708,10 @@ window.ibLink = code => ((window.IB_BASE_URL || '').trim() || location.href.spli
                 window.__ibClickSend();
                 onAuthStateChanged(auth, u => { if (u && window.__ibClickFail) { window.__ibClickFail = false; window.__ibClickSend(); } });
             }
+            localStorage.setItem('rhn_ib_ts', String(Date.now()));
             setTimeout(() => { try { if (!auth.currentUser && typeof window.switchTab === 'function') window.switchTab('register'); } catch (e) {} }, 700);
+        } else if (Date.now() - (Number(localStorage.getItem('rhn_ib_ts')) || 0) > 7200000) {
+            localStorage.removeItem('rhn_ib_ref'); localStorage.removeItem('rhn_ib_link'); localStorage.removeItem('rhn_ib_ts');
         }
     } catch (e) {}
 })();
@@ -6715,6 +6720,7 @@ window.ibLink = code => ((window.IB_BASE_URL || '').trim() || location.href.spli
 (function () {
     try {
         if (!new URLSearchParams(location.search).get('unduh')) return;
+        localStorage.removeItem('rhn_ib_ref'); localStorage.removeItem('rhn_ib_link'); localStorage.removeItem('rhn_ib_ts');
         localStorage.setItem('rhn_apk_dl', '1');
         const dk = new Date(Date.now() + 25200000).toISOString().slice(0, 10).replace(/-/g, '');
         const go = async function () {
@@ -7665,7 +7671,7 @@ window.drawIB = function () {
         <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--ix-line);">
         <div class="ibx-lbl">🔗 Link Aktivasi Hari (Bayar Cash / Offline)</div>
         <div class="ibx-sub" style="font-size:11px; color:var(--text3); margin:4px 0 10px;">Teman / client yang scan QR atau buka link ini (setelah login) langsung aktif sesuai jumlah hari, dan tercatat sebagai client kamu.</div>
-        ${ib.status === 'active' ? `<div class="ibx-2"><button class="ibx-btn pri" onclick="window.createDayLink()">${X('plus')}BUAT LINK</button><button class="ibx-btn ghost" onclick="window.ibLoadDayLinks()">🔄 MUAT DAFTAR</button></div>` : ''}
+        ${ib.status === 'active' ? `<div class="ibx-2" style="grid-template-columns:1fr;"><button class="ibx-btn pri" onclick="window.createDayLink()">${X('plus')}BUAT LINK</button></div>` : ''}
         <div id="ib-daylink-list" style="margin-top:12px; padding-bottom:12px;"></div>
         </div>
       </section>
@@ -7913,6 +7919,7 @@ window.startAdminLiveSections = function () {
     try { mk(query(collection(db, 'subscriptionRequests'), where('status', '==', 'pending')), 'loadAdminSubscriptionRequests'); } catch (e) {}
     try { mk(collection(db, 'referralCodes'), 'loadReferralCodes'); } catch (e) {}
     try { mk(collection(db, 'referralCodes'), 'loadDayLinks'); } catch (e) {}
+    try { const dk = new Date(Date.now() + 25200000).toISOString().slice(0, 10).replace(/-/g, ''); mk(doc(db, 'downloadClicks', dk), 'loadApkDownloads'); mk(query(collection(db, 'users'), where('apkDownloadDay', '==', dk)), 'loadApkDownloads'); } catch (e) {}
     try { mk(query(collection(db, 'users'), where('subscriptionExpiry', '>', new Date().toISOString())), 'loadActiveSubscribers'); } catch (e) {}
 };
 window.loadAdminIB = async function () {
