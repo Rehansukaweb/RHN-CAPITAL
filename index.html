@@ -16453,10 +16453,7 @@ window.RHN_VAPID_KEY = window.RHN_VAPID_KEY || 'BJ3O02TF962tjt7CKgLqkdF5hy_Eyt0f
     let unsubs = [], startedFor = null;
 
     async function show(title, body, tag, extra) {
-        if (!supported || Notification.permission !== 'granted') {
-            if (LS('rhn_notif_on') !== '1') return false;
-            try { Swal.fire({ toast: true, position: 'top', timer: 4000, timerProgressBar: true, showConfirmButton: false, background: 'var(--card)', color: 'var(--text)', title: title, text: body }); return true; } catch (e) { return false; }
-        }
+        if (!supported || Notification.permission !== 'granted') return false;
         const opts = { body: body, tag: tag, renotify: false };
         if (window.RHN_LOGO_DATA) { opts.icon = window.RHN_LOGO_DATA; opts.badge = window.RHN_LOGO_DATA; }
         try {
@@ -16469,11 +16466,13 @@ window.RHN_VAPID_KEY = window.RHN_VAPID_KEY || 'BJ3O02TF962tjt7CKgLqkdF5hy_Eyt0f
 
     window.aktifkanNotifikasi = async function () {
         if (!supported) { Swal.fire({ icon: 'info', title: 'Tidak Didukung', text: 'Perangkat ini tidak mendukung notifikasi.', background: 'var(--card)', color: 'var(--text)' }); return; }
-        LS('rhn_notif_on', '1'); paintNotif();
-        const bn = document.getElementById('rhn-notif-banner'); if (bn) bn.remove();
-        show('Notifikasi aktif 🎉', 'Kamu akan dapat info penting dari RHN CAPITAL.', 'rhn-welcome');
         if (Notification.permission === 'default') { try { await Notification.requestPermission(); } catch (e) {} }
-        if (Notification.permission === 'granted') registerPush();
+        if (Notification.permission === 'granted') {
+            const bn = document.getElementById('rhn-notif-banner'); if (bn) bn.remove();
+            show('Notifikasi aktif 🎉', 'Kamu akan dapat info penting dari RHN CAPITAL.', 'rhn-welcome'); registerPush();
+        } else {
+            Swal.fire({ icon: 'info', title: 'Izin Belum Aktif', text: 'Buka Info Aplikasi > Notifikasi, aktifkan, lalu kembali ke sini. Otomatis aktif tanpa menekan lagi.', background: 'var(--card)', color: 'var(--text)' });
+        }
         paintNotif();
     };
     let __nfPrev = null;
@@ -16481,12 +16480,11 @@ window.RHN_VAPID_KEY = window.RHN_VAPID_KEY || 'BJ3O02TF962tjt7CKgLqkdF5hy_Eyt0f
         const sub = document.getElementById('notif-status-sub'), bt = document.getElementById('notif-enable-btn');
         if (!sub || !bt) return;
         const pm = supported ? Notification.permission : 'unsupported';
-        if (pm === 'granted' && __nfPrev === 'default') { registerPush(); }
+        if (pm === 'granted' && __nfPrev !== null && __nfPrev !== 'granted') { show('Notifikasi aktif 🎉', 'Kamu akan dapat info penting dari RHN CAPITAL.', 'rhn-welcome'); registerPush(); }
         __nfPrev = pm;
-        const on = pm === 'granted' || LS('rhn_notif_on') === '1';
-        sub.textContent = pm === 'granted' ? 'Aktif' : (on ? 'Aktif di dalam aplikasi saja. Izin sistem HP belum aktif, ketuk tombol untuk meminta lagi.' : 'Belum aktif');
-        bt.textContent = pm === 'granted' ? 'AKTIF ✓' : (on ? 'MINTA IZIN SISTEM' : 'AKTIFKAN NOTIFIKASI');
-        bt.disabled = pm === 'granted';
+        sub.textContent = pm === 'granted' ? 'Aktif' : (pm === 'unsupported' ? 'Tidak didukung perangkat ini' : 'Belum aktif');
+        bt.textContent = pm === 'granted' ? 'AKTIF ✓' : 'AKTIFKAN NOTIFIKASI';
+        bt.disabled = pm === 'granted' || pm === 'unsupported';
     }
     setInterval(paintNotif, 1000);
 
