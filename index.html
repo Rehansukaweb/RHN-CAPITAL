@@ -3604,6 +3604,14 @@ html, body { overscroll-behavior-y: none !important; overscroll-behavior: none !
 
   <div class="card">
     <div class="card-head">
+      <div class="card-title" style="color: var(--gold);">📲 Download Aplikasi Hari Ini</div>
+      <div class="card-sub">Jumlah klik link unduh hari ini dan daftar user yang sudah daftar lewat unduhan (nama &amp; email).</div>
+    </div>
+    <div id="admin-apk-dl-list"><div style="padding:24px; text-align:center; color:var(--text3); font-size:11px;"><i class=rhn-ld></i>Memuat data download...</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
       <div class="card-title" style="color: var(--gold);">💳 Verifikasi Langganan Member</div>
       <div class="card-sub">Cek pembayaran QRIS masuk lalu konfirmasi agar member aktif kembali.</div>
     </div>
@@ -6085,6 +6093,18 @@ window.checkSubscriptionStatus = function(uid) {
 
     window.__subsUnsub = onSnapshot(doc(db, 'users', uid), (snap) => {
         const data = snap.exists() ? snap.data() : {};
+        // FREE TRIAL 3 HARI (hanya jika dibuka dari APK terpasang): user baru (belum pernah trial & belum pernah berlangganan) otomatis dapat akses 3 hari
+        const __isApk = /RHNAPP/i.test(navigator.userAgent || '') || !!window.RHNAPP || (function () { try { return localStorage.getItem('rhn_apk_dl') === '1'; } catch (e) { return false; } })();
+        if (snap.exists() && __isApk && !data.trialUsed && !data.subscriptionExpiry && !data.subscriptionStatus && !window.__trialGranting) {
+            window.__trialGranting = true;
+            getDoc(doc(db, 'users', uid)).then((fresh) => {
+                const fd = fresh.exists() ? fresh.data() : null;
+                if (!fd || fd.trialUsed || fd.subscriptionExpiry || fd.subscriptionStatus) return;
+                const trialExp = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
+                return updateDoc(doc(db, 'users', uid), { subscriptionExpiry: trialExp, subscriptionStatus: 'trial', trialUsed: true, trialStartedAt: new Date().toISOString(), apkDownloadDay: new Date(Date.now() + 25200000).toISOString().slice(0, 10).replace(/-/g, ''), apkDownloadAt: new Date().toISOString() })
+                    .then(() => { try { window.showSaveSuccess('Free Trial 3 Hari 🎉', 2200, 'Akses penuh aktif selama 3 hari.'); } catch (e) {} });
+            }).catch(() => {}).finally(() => { window.__trialGranting = false; });
+        }
         const expiryStr = data.subscriptionExpiry || null;
         const isActive = expiryStr && new Date(expiryStr).getTime() > Date.now();
         window.__subsIsActive = !!isActive;
@@ -6450,6 +6470,27 @@ window.deleteReferralCode = async function(code) {
     }
 };
 
+// ---- ADMIN: klik link unduh hari ini + user yang daftar lewat unduhan ----
+window.loadApkDownloads = async function (silent) {
+    const listEl = document.getElementById('admin-apk-dl-list');
+    if (!listEl || !window.__isAdmin) return;
+    try {
+        const dk = new Date(Date.now() + 25200000).toISOString().slice(0, 10).replace(/-/g, '');
+        let clicks = 0;
+        try { const cs = await getDoc(doc(db, 'downloadClicks', dk)); if (cs.exists()) clicks = Number(cs.data().clicks) || 0; } catch (e) {}
+        const snap = await getDocs(query(collection(db, 'users'), where('apkDownloadDay', '==', dk)));
+        let rows = [];
+        snap.forEach(d => {
+            const v = d.data();
+            const t = v.apkDownloadAt ? new Date(v.apkDownloadAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '-';
+            rows.push(`<div class="admin-user-card card" style="margin-bottom:10px; padding:12px 16px;"><div style="display:flex; justify-content:space-between; align-items:center; gap:10px;"><div><div style="font-weight:800; font-size:12.5px; color:var(--text);">${escapeHTML(v.nama || v.email || d.id)}</div><div style="font-size:10.5px; color:var(--text3);">${escapeHTML(v.email || '-')}</div></div><span class="subs-status-pill active" style="white-space:nowrap;">${t}</span></div></div>`);
+        });
+        listEl.innerHTML = `<div style="display:flex; gap:10px; margin-bottom:12px;"><div class="card" style="flex:1; padding:12px; text-align:center;"><div style="font-size:10px; color:var(--text3);">Klik Hari Ini</div><div style="font-size:20px; font-weight:800; color:var(--gold);">${clicks}</div></div><div class="card" style="flex:1; padding:12px; text-align:center;"><div style="font-size:10px; color:var(--text3);">Sudah Daftar</div><div style="font-size:20px; font-weight:800; color:var(--green2);">${snap.size}</div></div></div>` + (rows.length ? rows.join('') : '<div style="padding:12px; text-align:center; color:var(--text3); font-size:11px;">Belum ada yang daftar lewat unduhan hari ini.</div>');
+    } catch (e) {
+        if (!silent) listEl.innerHTML = '<div style="padding:20px; text-align:center; color:var(--red2); font-size:11px;">Gagal memuat data download.</div>';
+    }
+};
+
 // ---- ADMIN: daftar member yang sedang aktif berlangganan (bayar / referral) ----
 window.loadActiveSubscribers = async function(silent) {
     const listEl = document.getElementById('admin-active-members-list');
@@ -6623,19 +6664,30 @@ window.simpanHargaLangganan = async function () {
 // Banner download aplikasi untuk orang yang membuka link IB (?ib=KODE)
 (function () {
     try {
-        if (!new URLSearchParams(location.search).get('ib')) return;
+        if (/RHNAPP/i.test(navigator.userAgent || '') || window.RHNAPP) return;
         if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return;
         getDoc(doc(db, 'appConfig', 'apk')).then(sn => {
-            if (!sn.exists() || !sn.data().url) return;
+            const apkUrl = (sn.exists() && sn.data().url) || 'https://www.mediafire.com/file/dckd78ordmche5h/base.apk/file';
             const b = document.createElement('div');
             b.style.cssText = 'position:fixed; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom, 0px)); z-index:99999; display:flex; align-items:center; gap:10px; background:#111827; border:1px solid #fbbf24; border-radius:16px; padding:12px 14px; box-shadow:0 8px 24px rgba(0,0,0,.5); font-family:inherit;';
             b.innerHTML = '<div style="flex:1; min-width:0; color:#f8fafc; font-size:12px; font-weight:700; line-height:1.4;">📲 Download aplikasi RHN CAPITAL</div>' +
-                '<a href="' + sn.data().url + '" style="background:#fbbf24; color:#000; font-weight:800; font-size:12px; padding:10px 14px; border-radius:12px; text-decoration:none; white-space:nowrap;">DOWNLOAD</a>' +
+                '<a href="' + apkUrl + '" onclick="window.rhnApkClick()" style="background:#fbbf24; color:#000; font-weight:800; font-size:12px; padding:10px 14px; border-radius:12px; text-decoration:none; white-space:nowrap;">DOWNLOAD</a>' +
                 '<button type="button" style="background:transparent; border:none; color:#94a3b8; font-size:18px; cursor:pointer;" onclick="this.parentNode.remove()">✕</button>';
             document.body.appendChild(b);
         }).catch(() => {});
     } catch (e) {}
 })();
+
+// APK berbentuk TWA (assetlinks.json): saat dibuka dari aplikasi, referrer = android-app://, tandai perangkat ini
+(function () { try { if (/^android-app:\/\//.test(document.referrer)) localStorage.setItem('rhn_apk_dl', '1'); } catch (e) {} })();
+
+window.rhnApkClick = function () {
+    try {
+        localStorage.setItem('rhn_apk_dl', '1');
+        const dk = new Date(Date.now() + 25200000).toISOString().slice(0, 10).replace(/-/g, '');
+        setDoc(doc(db, 'downloadClicks', dk), { day: dk, clicks: increment(1), lastAt: serverTimestamp() }, { merge: true }).catch(() => {});
+    } catch (e) {}
+};
 
 window.ibLink = code => ((window.IB_BASE_URL || '').trim() || location.href.split('#')[0].split('?')[0]) + '?ib=' + code;
 
@@ -6656,6 +6708,24 @@ window.ibLink = code => ((window.IB_BASE_URL || '').trim() || location.href.spli
             }
             setTimeout(() => { try { if (!auth.currentUser && typeof window.switchTab === 'function') window.switchTab('register'); } catch (e) {} }, 700);
         }
+    } catch (e) {}
+})();
+
+// Link unduh aplikasi (?unduh=1): hitung klik hari ini lalu arahkan ke file APK
+(function () {
+    try {
+        if (!new URLSearchParams(location.search).get('unduh')) return;
+        localStorage.setItem('rhn_apk_dl', '1');
+        const dk = new Date(Date.now() + 25200000).toISOString().slice(0, 10).replace(/-/g, '');
+        const go = async function () {
+            let url = 'https://www.mediafire.com/file/dckd78ordmche5h/base.apk/file';
+            try { const sn = await getDoc(doc(db, 'appConfig', 'apk')); if (sn.exists() && sn.data().url) url = sn.data().url; } catch (e) {}
+            location.href = url;
+        };
+        Promise.race([
+            setDoc(doc(db, 'downloadClicks', dk), { day: dk, clicks: increment(1), lastAt: serverTimestamp() }, { merge: true }).catch(() => {}),
+            new Promise(r => setTimeout(r, 2500))
+        ]).then(go);
     } catch (e) {}
 })();
 
@@ -6872,6 +6942,7 @@ window.addEventListener('online', () => { window.ibPoll(); });
         { id: 'admin-subscription-list', fn: 'loadAdminSubscriptionRequests', gap: 10000, last: 0 },
         { id: 'admin-referral-list', fn: 'loadReferralCodes', gap: 10000, last: 0 },
         { id: 'admin-active-members-list', fn: 'loadActiveSubscribers', gap: 10000, last: 0 },
+        { id: 'admin-apk-dl-list', fn: 'loadApkDownloads', gap: 10000, last: 0 },
         { id: 'admin-storage-info', fn: 'loadAdminStorage', gap: 30000, last: 0 }
     ];
     let aBusy = false;
@@ -9756,6 +9827,7 @@ function unlockApp() {
         if (window.__isAdmin && typeof window.loadAdminSubscriptionRequests === 'function') { window.loadAdminSubscriptionRequests(); }
         if (window.__isAdmin && typeof window.loadReferralCodes === 'function') { window.loadReferralCodes(); }
         if (window.__isAdmin && typeof window.loadActiveSubscribers === 'function') { window.loadActiveSubscribers(); }
+        if (window.__isAdmin && typeof window.loadApkDownloads === 'function') { window.loadApkDownloads(); }
         if (window.__isAdmin && typeof window.startAdminLiveSections === 'function') { window.startAdminLiveSections(); }
         if (typeof window.attachIBReferral === 'function') { window.attachIBReferral(currentUser); }
         if (typeof window.renderIBPage === 'function') { window.renderIBPage(); }
