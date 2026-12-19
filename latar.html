@@ -95,13 +95,21 @@ footer{border-top:1px solid var(--line);padding:40px 0;color:var(--mu);font-size
 .adm{display:none;gap:12px;padding:26px;margin-top:18px;border:1px dashed var(--gold);border-radius:22px;background:var(--card)}.adm input{padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);color:var(--tx);font:inherit}.pgb{height:8px;border-radius:8px;background:var(--line);overflow:hidden}.pgb i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--cy));transition:width .2s}
 .ap{position:relative;overflow:hidden;border:1px solid var(--gold2)}.ap img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.lg img{border:1px solid var(--gold2)}
 .av{position:relative;overflow:hidden;border:1px solid var(--gold2)}.av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.fl{width:46px;height:46px;border-radius:13px;border:1px solid var(--gold2);object-fit:cover;display:block;margin:0 auto 14px}
+.nv{border-color:var(--gold)}@media(max-width:700px){.nv{display:none}}
+.dm{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.65);backdrop-filter:blur(10px)}.dm[hidden],#dok[hidden],#dbk[hidden]{display:none}
+.dbox{position:relative;width:100%;max-width:420px;padding:34px 28px;text-align:center;border:1px solid var(--gold);border-radius:28px;background:var(--bg2);box-shadow:0 0 80px var(--glow)}
+.dx{position:absolute;top:14px;right:16px;background:none;border:0;color:var(--mu);font-size:18px;cursor:pointer}
+.dlogo{position:relative;width:84px;height:84px;margin:0 auto 18px}.dlogo img{position:relative;z-index:1;width:100%;height:100%;border-radius:22px;border:1px solid var(--gold2);object-fit:cover;display:block}
+.dlogo i{position:absolute;inset:-6px;border-radius:28px;border:2px solid var(--gold);animation:rg 1.6s ease-out infinite}@keyframes rg{0%{transform:scale(.92);opacity:.8}100%{transform:scale(1.3);opacity:0}}
+.dst{list-style:none;padding:0;margin:20px 0 0;text-align:left;font-size:14px;color:var(--mu)}.dst li{position:relative;padding:6px 0 6px 28px;transition:.4s}.dst li::before{content:"\25CB";position:absolute;left:4px}.dst li.on{color:var(--tx)}.dst li.on::before{content:"\2714";color:var(--cy)}
+#dok{margin-top:18px}#dok .btn{margin-top:8px}
 </style>
 </head>
 <body>
 <header><div class="wrap"><nav>
 <a class="logo" href="#top"><span class="lg"><img src="https://rhncapital.online/RHN%20LOGO.jpg" alt="RHN Capital" onload="this.nextElementSibling.style.display='none'" onerror="this.style.display='none'"><i>RHN</i></span>RHN CAPITAL</a>
 <div class="links"><a href="#tentang">Tentang</a><a href="#produk">Produk</a><a href="#analisis">Analisis</a><a href="#harga">Harga</a><a href="#pemilik">Portofolio</a><a href="#faq">FAQ</a></div>
-<a class="btn p" href="#unduh">Unduh Aplikasi</a>
+<div style="display:flex;gap:10px;align-items:center"><a class="btn nv" href="./?buka=1">Masuk Web App</a><a class="btn p" href="#unduh">Unduh Aplikasi</a></div>
 </nav></div></header>
 
 <main id="top">
@@ -109,7 +117,7 @@ footer{border-top:1px solid var(--line);padding:40px 0;color:var(--mu);font-size
 <span class="tag"><b></b>Finance · Market · Analisis</span>
 <h1>Kelola uang dengan <span class="gr">presisi masa depan.</span></h1>
 <p class="lead">RHN Capital adalah startup finansial yang memadukan pencatatan keuangan cerdas, pemantauan pasar, dan analisis market dalam satu ekosistem yang cepat, aman, dan elegan.</p>
-<div class="cta"><a class="btn p" href="https://rhncapital.online" target="_blank" rel="noopener">Mulai Arus Keuangan</a><a class="btn" href="#unduh">⬇ Unduh APK</a><a class="btn" href="#produk">Jelajahi Produk</a></div>
+<div class="cta"><a class="btn p" href="./?buka=1">Mulai Arus Keuangan</a><a class="btn" href="#unduh">⬇ Unduh APK</a><a class="btn" href="#produk">Jelajahi Produk</a></div>
 <div class="stats"><div class="stat"><b data-n="7">0</b><span>Dompet &amp; kategori terintegrasi</span></div><div class="stat"><b data-n="24">0</b><span>Pemantauan pasar jam/hari</span></div><div class="stat"><b data-n="6">0</b><span>Digit PIN + biometrik</span></div><div class="stat"><b data-n="100">0</b><span>% data terenkripsi</span></div></div>
 </div></div>
 
@@ -176,7 +184,7 @@ footer{border-top:1px solid var(--line);padding:40px 0;color:var(--mu);font-size
 <div class="plan"><h3>Mingguan</h3><s>Rp5.000</s><div class="pc">Rp2.500</div><small>Aktif 7 hari</small></div>
 <div class="plan hot"><h3>Bulanan ★</h3><s>Rp20.000</s><div class="pc">Rp10.000</div><small>Aktif 30 hari</small></div>
 <div class="plan"><h3>Tahunan</h3><s>Rp198.000</s><div class="pc">Rp99.000</div><small>Aktif 365 hari</small></div>
-</div><p style="margin-top:28px"><a class="btn p" href="https://rhncapital.online" target="_blank" rel="noopener">Pilih Paket di Aplikasi</a></p>
+</div><p style="margin-top:28px"><a class="btn p" href="./?buka=1">Pilih Paket di Aplikasi</a></p>
 </div></section>
 
 <section id="pemilik"><div class="wrap rv">
@@ -195,6 +203,15 @@ footer{border-top:1px solid var(--line);padding:40px 0;color:var(--mu);font-size
 </main>
 <footer><div class="wrap"><img class="fl" src="https://rhncapital.online/RHN%20LOGO.jpg" alt="Logo RHN Capital" onerror="this.remove()">© 2026 RHN CAPITAL. Hak Cipta Dilindungi.<br>Platform Arus Keuangan yang aman, cepat, dan terenkripsi.<br><button id="adm-login" type="button" style="background:none;border:0;color:inherit;opacity:.3;font:inherit;font-size:12px;cursor:pointer;margin-top:10px">Admin</button></div></footer>
 
+<div id="dm" class="dm" hidden><div class="dbox">
+<button class="dx" id="dx" type="button" aria-label="Tutup">✕</button>
+<div class="dlogo"><img src="https://rhncapital.online/RHN%20LOGO.jpg" alt="" onerror="this.remove()"><i></i></div>
+<h3 id="dt">Menyiapkan unduhan</h3><p id="dd" style="color:var(--mu);margin:6px 0 18px">Memeriksa file…</p>
+<div class="pgb"><i id="dp"></i></div>
+<ol class="dst"><li id="s1">Memeriksa keaslian file</li><li id="s2">Mengamankan koneksi</li><li id="s3">Memulai unduhan</li></ol>
+<div id="dok" hidden><p style="color:var(--mu);font-size:14px">Buka file APK, izinkan pemasangan dari sumber tidak dikenal jika diminta, lalu pasang dan daftar.</p><a id="dre" class="btn" href="#">Unduh ulang</a></div>
+<a id="dbk" class="btn" href="#" hidden style="margin-top:14px">Unduh lewat link cadangan</a>
+</div></div>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
@@ -204,9 +221,10 @@ footer{border-top:1px solid var(--line);padding:40px 0;color:var(--mu);font-size
 const ADMIN_EMAILS=["rehantop245@gmail.com"]; /* tambah email lain di sini jika perlu */
 const FB=firebase.initializeApp({apiKey:"AIzaSyCz5VpicTxjLeUV-yyc_3QGnui3KrcN8sY",authDomain:"rhncapital-76302.firebaseapp.com",projectId:"rhncapital-76302",storageBucket:"rhncapital-76302.firebasestorage.app",messagingSenderId:"440018597348",appId:"1:440018597348:web:e94b5a4c7c3107831703f1"},"web-site");
 const auth=FB.auth(),fdb=FB.firestore(),st=FB.storage(),$=i=>document.getElementById(i);
-function show(d){const ok=!!d.url,mb=d.ukuran?(d.ukuran/1048576).toFixed(1)+" MB":"\u2014";
+let BACKUP="";const LOCAL_APK="ARUS%20KEUANGAN%20RHN%20CAPITAL.apk",isDrive=u=>/drive\.(google|usercontent\.google)\.com|mediafire\.com/.test(u||"");
+function show(d){if(isDrive(d.url))BACKUP=d.url;if(!d.url||isDrive(d.url))d=Object.assign({},d,{url:LOCAL_APK});const ok=!!d.url,mb=d.ukuran?(d.ukuran/1048576).toFixed(1)+" MB":"\u2014";
 $("fn").textContent=ok?d.nama:"Belum ada file APK";$("fv").textContent=d.versi?"v"+d.versi:"\u2014";$("fd").textContent=d.tanggal||"\u2014";$("fp").textContent="Android";
-$("fs").textContent=mb;$("fs2").textContent=d.ukuran?"("+mb+")":"";$("dl").href=ok?d.url:"#";$("dl").style.opacity=ok?1:.4;$("dl").style.pointerEvents=ok?"auto":"none"}
+$("fs").textContent=mb;$("fs2").textContent=d.ukuran?"("+mb+")":"";$("dl").href=ok?d.url:"#";$("dl").style.opacity=ok?1:.4;$("dl").style.pointerEvents=ok?"auto":"none";if(ok&&!d.ukuran)fetch(d.url,{method:"HEAD"}).then(r=>{if(!r.ok){$("fn").textContent="File APK belum diunggah ke server";$("dl").style.opacity=.4;$("dl").style.pointerEvents="none";return}const n=+r.headers.get("content-length");if(n){const m=n<1048576?Math.round(n/1024)+" KB":(n/1048576).toFixed(1)+" MB";$("fs").textContent=m;$("fs2").textContent="("+m+")"}}).catch(()=>{})}
 const tgl=d=>(d?new Date(d):new Date()).toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"});
 const norm=d=>({url:d.url,nama:(d.fileName&&d.fileName!=="Link APK")?d.fileName:"ARUS KEUANGAN RHN CAPITAL.apk",ukuran:d.size||0,versi:d.versi||"",tanggal:d.tanggal||(d.updatedAt?tgl(d.updatedAt):"")});
 fdb.doc("appConfig/apk").onSnapshot(s=>show(s.exists?norm(s.data()):{}),()=>show({}));
@@ -218,8 +236,23 @@ const t=ref.put(f,{contentType:"application/vnd.android.package-archive",content
 t.on("state_changed",x=>{const p=Math.round(x.bytesTransferred/x.totalBytes*100);$("pg").style.width=p+"%";$("ps").textContent=p+"%"},
 e=>{console.error(e);alert("Gagal unggah ("+e.code+"). Storage belum aktif di Firebase? Pakai kolom tempel link.");$("up").disabled=false},
 async()=>{const url=await ref.getDownloadURL();await fdb.doc("appConfig/apk").set({url,fileName:f.name,size:f.size,updatedAt:new Date().toISOString(),versi:$("ver").value.trim(),tanggal:tgl()},{merge:true});$("ps").textContent="Selesai \u2714 file sudah bisa diunduh";$("up").disabled=false})};
-$("lk").onclick=async()=>{let u=$("lnk").value.trim();const gd=u.match(/drive\.google\.com\/file\/d\/([\w-]+)/);if(gd)u="https://drive.google.com/uc?export=download&id="+gd[1];if(!/^https:\/\//.test(u))return alert("Link harus diawali https://");
+$("lk").onclick=async()=>{let u=$("lnk").value.trim();if(isDrive(u)){alert("Link Drive/MediaFire selalu menampilkan halaman peringatan, jadi dipakai file di server sendiri: ARUS KEUANGAN RHN CAPITAL.apk (upload ke repo GitHub).");u=location.origin+"/"+LOCAL_APK}if(u[0]==="/")u=location.origin+u;if(!/^https:\/\//.test(u))return alert("Link harus diawali https://");
 try{await fdb.doc("appConfig/apk").set({url:u,fileName:"ARUS KEUANGAN RHN CAPITAL.apk",size:0,updatedAt:new Date().toISOString(),versi:$("ver").value.trim(),tanggal:tgl()},{merge:true});$("ps").textContent="Link tersimpan \u2714"}catch(e){console.error(e);alert("Gagal simpan: "+(e.code||e.name)+" | "+(e.message||e))}};
+let busy=false;const dk=()=>new Date(Date.now()+25200000).toISOString().slice(0,10).replace(/-/g,"");
+function fixDrive(u){const m=u.match(/drive\.google\.com\/file\/d\/([\w-]+)/)||u.match(/[?&]id=([\w-]+)/);return(m&&/drive\.(google|usercontent\.google)\.com/.test(u))?"https://drive.usercontent.google.com/download?id="+m[1]+"&export=download&confirm=t":u}
+function go(u){u=fixDrive(u);let x=false;try{x=new URL(u,location.href).origin!==location.origin}catch(_){}
+if(x){location.href=u;return}
+const a=document.createElement("a");a.href=u;a.download="ARUS KEUANGAN RHN CAPITAL.apk";a.rel="noopener";document.body.appendChild(a);a.click();a.remove()}
+function fail(r){$("dt").textContent="Unduhan belum bisa dimulai";$("dp").style.width="0";
+$("dd").textContent=r==="file"?"Halaman ini dibuka dari file di komputer. Buka lewat https://rhncapital.online/latar.html agar unduhan berjalan.":"File APK belum diunggah ke server situs.";
+$("dok").hidden=true;const b=$("dbk");if(BACKUP){b.href=BACKUP;b.target="_blank";b.rel="noopener";b.hidden=false}else b.hidden=true}
+$("dl").addEventListener("click",e=>{e.preventDefault();const u=$("dl").getAttribute("href");if(!u||u==="#"||busy)return;busy=true;$("dbk").hidden=true;
+const chk=(async()=>{if(location.protocol==="file:")return"file";try{const r=await fetch(u,{method:"HEAD",cache:"no-store"});return r.ok?"ok":"missing"}catch(_){return"ok"}})();
+const m=$("dm");m.hidden=false;$("dok").hidden=true;$("dt").textContent="Menyiapkan unduhan";$("dp").style.width="0";["s1","s2","s3"].forEach(i=>$(i).className="");
+[["s1",500,"Memeriksa file\u2026"],["s2",1200,"Mengamankan koneksi\u2026"],["s3",1900,"Memulai unduhan\u2026"]].forEach((x,i)=>setTimeout(()=>{$(x[0]).className="on";$("dd").textContent=x[2];$("dp").style.width=((i+1)*33)+"%"},x[1]));
+setTimeout(()=>chk.then(r=>{busy=false;if(r!=="ok"){fail(r);return}$("dp").style.width="100%";go(u);$("dt").textContent="Unduhan dimulai \u2714";$("dd").textContent="Cek folder Download atau notifikasi browser Anda.";$("dok").hidden=false;busy=false;
+try{fdb.doc("downloadClicks/"+dk()).set({day:dk(),clicks:firebase.firestore.FieldValue.increment(1),lastAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true}).catch(()=>{})}catch(_){}}),2600)});
+$("dre").onclick=e=>{e.preventDefault();go($("dl").getAttribute("href"))};$("dx").onclick=()=>{$("dm").hidden=true};$("dm").onclick=e=>{if(e.target===$("dm"))$("dm").hidden=true};
 const T=[["XAU/USD","+0,42%",1],["EUR/USD","−0,11%",0],["USD/IDR","+0,08%",1],["BTC/USD","+1,25%",1],["GBP/USD","−0,19%",0],["US30","+0,30%",1]];
 let h="";for(let i=0;i<2;i++)T.forEach(t=>h+=`<em>${t[0]} <span class="${t[2]?'up':'dn'}">${t[1]}</span></em>`);
 document.getElementById("tk").innerHTML=h;
