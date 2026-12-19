@@ -208,7 +208,7 @@ footer{border-top:1px solid var(--line);padding:40px 0;color:var(--mu);font-size
 <div class="dlogo"><img src="https://rhncapital.online/RHN%20LOGO.jpg" alt="" onerror="this.remove()"><i></i></div>
 <h3 id="dt">Menyiapkan unduhan</h3><p id="dd" style="color:var(--mu);margin:6px 0 18px">Memeriksa file…</p>
 <div class="pgb"><i id="dp"></i></div>
-<ol class="dst"><li id="s1">Memeriksa keaslian file</li><li id="s2">Mengamankan koneksi</li><li id="s3">Memulai unduhan</li></ol>
+<ol class="dst"><li id="s1">Menghubungi server</li><li id="s2">Mengunduh &amp; memverifikasi file</li><li id="s3">Menyimpan ke perangkat</li></ol>
 <div id="dok" hidden><p style="color:var(--mu);font-size:14px">Buka file APK, izinkan pemasangan dari sumber tidak dikenal jika diminta, lalu pasang dan daftar.</p><a id="dre" class="btn" href="#">Unduh ulang</a></div>
 <a id="dbk" class="btn" href="#" hidden style="margin-top:14px">Unduh lewat link cadangan</a>
 </div></div>
@@ -244,15 +244,32 @@ function go(u){u=fixDrive(u);let x=false;try{x=new URL(u,location.href).origin!=
 if(x){location.href=u;return}
 const a=document.createElement("a");a.href=u;a.download="ARUS KEUANGAN RHN CAPITAL.apk";a.rel="noopener";document.body.appendChild(a);a.click();a.remove()}
 function fail(r){$("dt").textContent="Unduhan belum bisa dimulai";$("dp").style.width="0";
-$("dd").textContent=r==="file"?"Halaman ini dibuka dari file di komputer. Buka lewat https://rhncapital.online/latar.html agar unduhan berjalan.":"File APK belum diunggah ke server situs.";
+$("dd").textContent=r==="file"?"Halaman ini dibuka dari file di komputer. Buka lewat https://rhncapital.online/latar.html agar unduhan berjalan.":r==="rusak"?"File yang diterima tidak lengkap atau bukan APK yang valid. Tutup lalu coba unduh lagi.":"File APK belum diunggah ke server situs.";
 $("dok").hidden=true;const b=$("dbk");if(BACKUP){b.href=BACKUP;b.target="_blank";b.rel="noopener";b.hidden=false}else b.hidden=true}
-$("dl").addEventListener("click",e=>{e.preventDefault();const u=$("dl").getAttribute("href");if(!u||u==="#"||busy)return;busy=true;$("dbk").hidden=true;
-const chk=(async()=>{if(location.protocol==="file:")return"file";try{const r=await fetch(u,{method:"HEAD",cache:"no-store"});return r.ok?"ok":"missing"}catch(_){return"ok"}})();
-const m=$("dm");m.hidden=false;$("dok").hidden=true;$("dt").textContent="Menyiapkan unduhan";$("dp").style.width="0";["s1","s2","s3"].forEach(i=>$(i).className="");
-[["s1",500,"Memeriksa file\u2026"],["s2",1200,"Mengamankan koneksi\u2026"],["s3",1900,"Memulai unduhan\u2026"]].forEach((x,i)=>setTimeout(()=>{$(x[0]).className="on";$("dd").textContent=x[2];$("dp").style.width=((i+1)*33)+"%"},x[1]));
-setTimeout(()=>chk.then(r=>{busy=false;if(r!=="ok"){fail(r);return}$("dp").style.width="100%";go(u);$("dt").textContent="Unduhan dimulai \u2714";$("dd").textContent="Cek folder Download atau notifikasi browser Anda.";$("dok").hidden=false;busy=false;
-try{fdb.doc("downloadClicks/"+dk()).set({day:dk(),clicks:firebase.firestore.FieldValue.increment(1),lastAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true}).catch(()=>{})}catch(_){}}),2600)});
-$("dre").onclick=e=>{e.preventDefault();go($("dl").getAttribute("href"))};$("dx").onclick=()=>{$("dm").hidden=true};$("dm").onclick=e=>{if(e.target===$("dm"))$("dm").hidden=true};
+function setStep(n){["s1","s2","s3"].forEach((id,i)=>$(id).className=i<n?"on":"")}
+const fmt=n=>n<1048576?Math.round(n/1024)+" KB":(n/1048576).toFixed(2)+" MB";
+function logClick(){try{fdb.doc("downloadClicks/"+dk()).set({day:dk(),clicks:firebase.firestore.FieldValue.increment(1),lastAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true}).catch(()=>{})}catch(_){}}
+async function startDl(u){
+$("dm").hidden=false;$("dok").hidden=true;$("dbk").hidden=true;$("dt").textContent="Menyiapkan unduhan";$("dd").textContent="Menghubungi server\u2026";$("dp").style.width="0";setStep(0);
+if(location.protocol==="file:"){fail("file");return}
+try{
+const r=await fetch(u,{cache:"no-store"});
+if(!r.ok){fail("missing");return}
+setStep(1);$("dt").textContent="Mengunduh\u2026";
+const total=+r.headers.get("content-length")||0,rd=r.body.getReader(),parts=[];let got=0;
+for(;;){const x=await rd.read();if(x.done)break;parts.push(x.value);got+=x.value.length;
+const pc=total?Math.min(99,Math.round(got/total*100)):Math.min(90,Math.round(got/1024));
+$("dp").style.width=pc+"%";$("dd").textContent=fmt(got)+(total?" / "+fmt(total)+" ("+pc+"%)":"")}
+setStep(2);$("dd").textContent="Memverifikasi file\u2026";
+const blob=new Blob(parts,{type:"application/vnd.android.package-archive"});
+const h=new Uint8Array(await blob.slice(0,2).arrayBuffer());
+if((total&&got!==total)||h[0]!==0x50||h[1]!==0x4B){fail("rusak");return}
+setStep(3);$("dd").textContent="Menyimpan ke perangkat\u2026";
+const bu=URL.createObjectURL(blob),a=document.createElement("a");a.href=bu;a.download="ARUS KEUANGAN RHN CAPITAL.apk";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(bu),60000);
+$("dp").style.width="100%";$("dt").textContent="Unduhan selesai \u2714";$("dd").textContent=fmt(got)+" berhasil diterima. Cek folder Download atau notifikasi browser.";$("dok").hidden=false;logClick();
+}catch(err){go(u);setStep(3);$("dp").style.width="100%";$("dt").textContent="Unduhan dimulai \u2714";$("dd").textContent="Cek folder Download atau notifikasi browser Anda.";$("dok").hidden=false;logClick()}}
+$("dl").addEventListener("click",e=>{e.preventDefault();const u=$("dl").getAttribute("href");if(!u||u==="#"||busy)return;busy=true;startDl(u).finally(()=>{busy=false})});
+$("dre").onclick=e=>{e.preventDefault();if(!busy){busy=true;startDl($("dl").getAttribute("href")).finally(()=>{busy=false})}};$("dx").onclick=()=>{$("dm").hidden=true};$("dm").onclick=e=>{if(e.target===$("dm"))$("dm").hidden=true};
 const T=[["XAU/USD","+0,42%",1],["EUR/USD","−0,11%",0],["USD/IDR","+0,08%",1],["BTC/USD","+1,25%",1],["GBP/USD","−0,19%",0],["US30","+0,30%",1]];
 let h="";for(let i=0;i<2;i++)T.forEach(t=>h+=`<em>${t[0]} <span class="${t[2]?'up':'dn'}">${t[1]}</span></em>`);
 document.getElementById("tk").innerHTML=h;
