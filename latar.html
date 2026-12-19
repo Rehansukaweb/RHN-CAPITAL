@@ -103,6 +103,12 @@ footer{border-top:1px solid var(--line);padding:40px 0;color:var(--mu);font-size
 .dlogo i{position:absolute;inset:-6px;border-radius:28px;border:2px solid var(--gold);animation:rg 1.6s ease-out infinite}@keyframes rg{0%{transform:scale(.92);opacity:.8}100%{transform:scale(1.3);opacity:0}}
 .dst{list-style:none;padding:0;margin:20px 0 0;text-align:left;font-size:14px;color:var(--mu)}.dst li{position:relative;padding:6px 0 6px 28px;transition:.4s}.dst li::before{content:"\25CB";position:absolute;left:4px}.dst li.on{color:var(--tx)}.dst li.on::before{content:"\2714";color:var(--cy)}
 #dok{margin-top:18px}#dok .btn{margin-top:8px}
+.ap,.av{background:none!important;border:0!important;overflow:visible!important;box-shadow:none!important}
+.ap span,.av span{display:none}
+.ap.nologo,.av.nologo{background:linear-gradient(135deg,var(--gold),var(--cy))!important;border-radius:28px;overflow:hidden!important}
+.ap.nologo span,.av.nologo span{display:block}
+.ap img,.av img,.lg img,.dlogo img,.fl{border:0!important;border-radius:0!important;object-fit:contain!important;filter:drop-shadow(0 8px 20px var(--glow))}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.chips span{padding:6px 14px;border:1px solid var(--line);border-radius:999px;font-size:13px;color:var(--mu);background:var(--bg2)}
 </style>
 </head>
 <body>
@@ -163,7 +169,7 @@ footer{border-top:1px solid var(--line);padding:40px 0;color:var(--mu);font-size
 
 <section id="unduh"><div class="wrap rv">
 <div class="eyebrow">Unduh Aplikasi</div><h2>Bawa <span class="gr">Arus Keuangan</span> di genggaman</h2>
-<div class="mf"><div class="ap"><span>APK</span><img src="https://rhncapital.online/RHN%20LOGO.jpg" alt="Logo RHN Capital" onerror="this.remove()"></div><div>
+<div class="mf"><div class="ap"><span>APK</span><img src="https://rhncapital.online/RHN%20LOGO.jpg" alt="Logo RHN Capital" onerror="this.parentNode.classList.add(\'nologo\');this.remove()"></div><div>
 <h3 id="fn">ARUS KEUANGAN RHN CAPITAL.apk</h3>
 <div class="mfm"><span>Ukuran<b id="fs">—</b></span><span>Versi<b id="fv"></b></span><span>Diperbarui<b id="fd"></b></span><span>Platform<b id="fp"></b></span></div>
 <a id="dl" class="btn p big" href="#" download>⬇ UNDUH APK <small id="fs2"></small></a>
@@ -189,7 +195,18 @@ footer{border-top:1px solid var(--line);padding:40px 0;color:var(--mu);font-size
 
 <section id="pemilik"><div class="wrap rv">
 <div class="eyebrow">Pemilik &amp; Portofolio</div><h2>Di balik <span class="gr">RHN Capital</span></h2>
-<div class="me"><div class="av"><span>RHN</span><img src="https://rhncapital.online/RHN%20LOGO.jpg" alt="Logo RHN Capital" onerror="this.remove()"></div><div><h3>Nama Pemilik</h3><p style="color:var(--mu);margin:8px 0 0">Founder RHN Capital. Isi profil singkat Anda di sini: latar belakang, pengalaman di dunia keuangan, dan visi perusahaan.</p></div></div>
+<div class="me"><div class="av"><span>RHN</span><img src="https://rhncapital.online/RHN%20LOGO.jpg" alt="Logo RHN Capital" onerror="this.parentNode.classList.add(\'nologo\');this.remove()"></div><div><h3>MUHAMAD REHAN</h3><p style="color:var(--gold);margin:6px 0 0;font-weight:600">Founder RHN Capital &middot; Market Analyst &middot; Jurnalis Pasar</p>
+<p style="color:var(--mu);margin:14px 0 0">Rehan memulai perjalanannya di dunia pasar keuangan dari sebuah komunitas trading. Di sana ia dipercaya sebagai market analyst yang menyusun analisis pergerakan harga, sekaligus jurnalis berita yang menyampaikan kabar pasar dengan bahasa ringkas dan mudah dipahami. Ia juga menangani client secara langsung, sehingga memahami kebutuhan trader mulai dari analisis hingga pendampingan sehari-hari.</p>
+<p style="color:var(--mu);margin:12px 0 0">Pengalaman itulah yang menjadi dasar RHN Capital: ekosistem finansial yang rapi, presisi, dan mudah dipakai siapa saja.</p>
+<div class="chips"><span>17 Tahun</span><span>Lahir di Depok</span><span>Market Analyst</span><span>Jurnalis Berita</span><span>Client Handling</span></div></div></div>
+<div class="eyebrow" style="margin-top:56px">Pengalaman</div>
+<div class="grid" style="margin-top:20px">
+<div class="card"><div class="ic">📈</div><h3>Market Analyst</h3><p>Membaca pergerakan pasar dan menyusun analisis untuk komunitas trading, dari level harga penting hingga skenario risiko.</p></div>
+<div class="card"><div class="ic">📰</div><h3>Jurnalis Berita Pasar</h3><p>Menulis dan menyampaikan berita keuangan dengan cepat, jelas, dan mudah dipahami oleh trader maupun pemula.</p></div>
+<div class="card"><div class="ic">🤝</div><h3>Client Handling</h3><p>Mendampingi client secara langsung: memahami kebutuhan, menjawab pertanyaan, dan menjaga komunikasi tetap rapi.</p></div>
+<div class="card"><div class="ic">🚀</div><h3>Founder RHN Capital</h3><p>Membangun ekosistem finansial yang terdiri dari aplikasi pencatatan keuangan, layanan, dan analisis market.</p></div>
+</div>
+<div class="eyebrow" style="margin-top:56px">Portofolio Produk</div>
 <div class="pf"><div><b>Arus Keuangan</b>Aplikasi pencatatan keuangan</div><div><b>RHN Capital Finance</b>Layanan QRIS &amp; dompet</div><div><b>Analisis Market</b>Emas, forex, dan pasar global</div><div><b>Program IB</b>Kemitraan broker</div></div>
 </div></section>
 
