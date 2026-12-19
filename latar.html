@@ -160,7 +160,7 @@ footer{border-top:1px solid var(--line);padding:40px 0;color:var(--mu);font-size
 <div class="mfm"><span>Ukuran<b id="fs">—</b></span><span>Versi<b id="fv"></b></span><span>Diperbarui<b id="fd"></b></span><span>Platform<b id="fp"></b></span></div>
 <a id="dl" class="btn p big" href="#" download>⬇ UNDUH APK <small id="fs2"></small></a>
 <p class="mfn">✔ File resmi RHN Capital · ✔ Gratis · ✔ Langsung dari server kami</p></div></div>
-<div id="adm" class="adm"><b>Panel Admin \u2014 unggah APK baru</b>
+<div id="adm" class="adm"><b>Panel Admin — unggah APK baru</b>
 <input id="file" type="file" accept=".apk"><input id="ver" placeholder="Versi, contoh: 4.8">
 <button id="up" class="btn p" type="button">Unggah &amp; Jadikan File Unduhan</button>
 <input id="lnk" placeholder="Atau tempel link APK (https://...) tanpa unggah file"><button id="lk" class="btn" type="button">Simpan Link</button>
@@ -216,10 +216,10 @@ $("up").onclick=()=>{const f=$("file").files[0];if(!f||!/\.apk$/i.test(f.name))r
 $("up").disabled=true;const ref=st.ref("apk/ARUS-KEUANGAN-RHN-CAPITAL.apk");
 const t=ref.put(f,{contentType:"application/vnd.android.package-archive",contentDisposition:'attachment; filename="ARUS KEUANGAN RHN CAPITAL.apk"'});
 t.on("state_changed",x=>{const p=Math.round(x.bytesTransferred/x.totalBytes*100);$("pg").style.width=p+"%";$("ps").textContent=p+"%"},
-e=>{alert("Gagal unggah ("+e.code+"). Jika Storage belum aktif, pakai kolom tempel link.");$("up").disabled=false},
+e=>{console.error(e);alert("Gagal unggah ("+e.code+"). Storage belum aktif di Firebase? Pakai kolom tempel link.");$("up").disabled=false},
 async()=>{const url=await ref.getDownloadURL();await fdb.doc("appConfig/apk").set({url,fileName:f.name,size:f.size,updatedAt:new Date().toISOString(),versi:$("ver").value.trim(),tanggal:tgl()},{merge:true});$("ps").textContent="Selesai \u2714 file sudah bisa diunduh";$("up").disabled=false})};
-$("lk").onclick=async()=>{const u=$("lnk").value.trim();if(!/^https:\/\//.test(u))return alert("Link harus diawali https://");
-try{await fdb.doc("appConfig/apk").set({url:u,fileName:"ARUS KEUANGAN RHN CAPITAL.apk",size:0,updatedAt:new Date().toISOString(),versi:$("ver").value.trim(),tanggal:tgl()},{merge:true});$("ps").textContent="Link tersimpan \u2714"}catch(e){alert("Gagal ("+e.code+")")}};
+$("lk").onclick=async()=>{let u=$("lnk").value.trim();const gd=u.match(/drive\.google\.com\/file\/d\/([\w-]+)/);if(gd)u="https://drive.google.com/uc?export=download&id="+gd[1];if(!/^https:\/\//.test(u))return alert("Link harus diawali https://");
+try{await fdb.doc("appConfig/apk").set({url:u,fileName:"ARUS KEUANGAN RHN CAPITAL.apk",size:0,updatedAt:new Date().toISOString(),versi:$("ver").value.trim(),tanggal:tgl()},{merge:true});$("ps").textContent="Link tersimpan \u2714"}catch(e){console.error(e);alert("Gagal simpan: "+(e.code||e.name)+" | "+(e.message||e))}};
 const T=[["XAU/USD","+0,42%",1],["EUR/USD","−0,11%",0],["USD/IDR","+0,08%",1],["BTC/USD","+1,25%",1],["GBP/USD","−0,19%",0],["US30","+0,30%",1]];
 let h="";for(let i=0;i<2;i++)T.forEach(t=>h+=`<em>${t[0]} <span class="${t[2]?'up':'dn'}">${t[1]}</span></em>`);
 document.getElementById("tk").innerHTML=h;
