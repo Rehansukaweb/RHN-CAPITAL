@@ -251,6 +251,15 @@ dialog .acts{margin-top:18px}
 .verr .veb button#pretry{background:var(--gold);color:#111}
 
 .verr .vdt{font-size:10.5px;color:#9a9a9a;word-break:break-word;max-width:94%;margin:0 auto}
+
+/* ===== layar penuh buatan sendiri ===== */
+html.fslock,html.fslock body{overflow:hidden!important;overscroll-behavior:none}
+.vp.fsx{position:fixed;left:0;top:0;right:0;bottom:0;width:auto;height:auto;z-index:99999;border-radius:0;background:#000;transform-origin:0 0}
+.vp.fsx.rot{right:auto;bottom:auto}
+.vp.fsx .vbox{position:absolute;left:0;top:0;right:0;bottom:0;aspect-ratio:auto}
+.vp.fsx .vctl{position:absolute;left:0;right:0;bottom:0;z-index:5;background:linear-gradient(to top,rgba(0,0,0,.82),rgba(0,0,0,0));padding:18px 14px 8px;transition:opacity .25s}
+.vp.fsx.idle .vctl{opacity:0;pointer-events:none}
+.vp.fsx .blk{top:8px;right:12px;width:clamp(36px,7%,56px)}
 </style>
 </head>
 <body>
@@ -421,6 +430,10 @@ function onFs(){
   }catch(e){}
   const b = $('pfs'); if(b) b.classList.toggle('on', !!el);
 }
+window.addEventListener('resize', () => { window.__fsFit && window.__fsFit(); });
+window.addEventListener('orientationchange', () => setTimeout(() => { window.__fsFit && window.__fsFit(); }, 200));
+window.addEventListener('popstate', () => { window.__fsExit && window.__fsExit(); });
+window.addEventListener('hashchange', () => { document.documentElement.classList.remove('fslock'); });
 document.addEventListener('fullscreenchange', onFs);
 document.addEventListener('webkitfullscreenchange', onFs);
 
@@ -476,9 +489,31 @@ function initPlayer(v){
   let A = null, playing = false, drag = false;
   const alive = () => document.body.contains(pl);
   const upd = () => { if(!A) return; const d = A.dur(), c = A.time(); g('ptime').textContent = fmtT(c) + ' / ' + fmtT(d); if(!drag) seek.value = d ? Math.round(c / d * 1000) : 0; seek.style.setProperty('--p', (seek.value / 10) + '%'); };
-  const setPlaying = p => { playing = p; g('pplay').innerHTML = p ? SVG.pause : SVG.play; g('pplay').setAttribute('aria-label', p ? 'Jeda' : 'Putar'); };
+  const setPlaying = p => { playing = p; g('pplay').innerHTML = p ? SVG.pause : SVG.play; g('pplay').setAttribute('aria-label', p ? 'Jeda' : 'Putar'); if(typeof wake === 'function') wake(); };
   const spin = on => g('pspin') && g('pspin').classList.toggle('on', !!on);
   const toggle = () => { if(!A) return; playing ? A.pause() : A.play(); };
+  /* ===== layar penuh buatan sendiri (tanpa Fullscreen API Android, jadi tidak ada pesan "Tarik dari atas..."). Di HP posisi tegak otomatis diputar ke landscape ===== */
+  let fs = false, pushed = false, idleT = null;
+  const wake = () => { pl.classList.remove('idle'); clearTimeout(idleT); if(fs && playing) idleT = setTimeout(() => pl.classList.add('idle'), 3000); };
+  const fitFs = () => {
+    if(!fs) return;
+    const W = window.innerWidth, H = window.innerHeight;
+    if(H > W){ pl.classList.add('rot'); pl.style.width = H + 'px'; pl.style.height = W + 'px'; pl.style.transform = 'translateX(' + W + 'px) rotate(90deg)'; }
+    else { pl.classList.remove('rot'); pl.style.width = pl.style.height = pl.style.transform = ''; }
+  };
+  const exitFs = fromPop => {
+    if(!fs) return; fs = false; clearTimeout(idleT);
+    pl.classList.remove('fsx', 'rot', 'idle'); pl.style.width = pl.style.height = pl.style.transform = '';
+    document.documentElement.classList.remove('fslock');
+    if(pushed && !fromPop){ pushed = false; try{ history.back(); }catch(e){} } else pushed = false;
+  };
+  const enterFs = () => {
+    fs = true; pl.classList.add('fsx'); document.documentElement.classList.add('fslock');
+    try{ history.pushState({fsx: 1}, ''); pushed = true; }catch(e){ pushed = false; }
+    fitFs(); wake();
+  };
+  window.__fsFit = fitFs; window.__fsExit = () => exitFs(true);
+  const tapVid = () => { if(fs && pl.classList.contains('idle')){ wake(); } else { toggle(); if(fs) wake(); } };
   const openUrl = v.src || (v.yt ? 'https://youtu.be/' + v.yt : 'https://drive.google.com/file/d/' + v.fid + '/view');
   const showErr = () => { const bx = g('pbox'); if(bx) bx.innerHTML = `<div class="verr">Video tidak bisa diputar di sini.<br><a href="${esc(openUrl)}" target="_blank" rel="noopener">Buka di tab baru</a></div>`; };
 
@@ -488,19 +523,15 @@ function initPlayer(v){
   const sp = [1, 1.25, 1.5, 2, 0.75]; let si = 0;
   g('pspd').onclick = () => { if(!A) return; si = (si + 1) % sp.length; A.rate(sp[si]); g('pspd').textContent = sp[si] + 'x'; };
   g('pmute').onclick = () => { if(!A) return; A.mute(!A.muted()); g('pmute').innerHTML = A.muted() ? SVG.mute : SVG.vol; };
-  g('pfs').onclick = () => {
-    const el = document.fullscreenElement || document.webkitFullscreenElement;
-    if(el){ (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
-    const rq = pl.requestFullscreen || pl.webkitRequestFullscreen; const vd = g('pv');
-    if(rq) rq.call(pl); else if(vd && vd.webkitEnterFullscreen) vd.webkitEnterFullscreen();
-  };
+  g('pfs').onclick = () => { fs ? exitFs() : enterFs(); };
+  g('pplay').addEventListener('pointerdown', wake); g('pseek').addEventListener('pointerdown', wake); g('pf10').addEventListener('pointerdown', wake); g('pb10').addEventListener('pointerdown', wake);
   seek.addEventListener('input', () => { drag = true; const d = A ? A.dur() : 0; if(d) A.seek(seek.value / 1000 * d); else seek.value = 0; upd(); });
   const end = () => { drag = false; };
   seek.addEventListener('change', end); seek.addEventListener('pointerup', end); seek.addEventListener('touchend', end);
 
   if(v.yt){
     /* ===== YouTube: tampilan bawaan YouTube disembunyikan, semua kontrol memakai bar di bawah ===== */
-    g('ptap').onclick = toggle;
+    g('ptap').onclick = tapVid;
     loadYT().then(() => {
       if(!alive()) return;
       let yp = null; const poster = g('pposter');
@@ -564,7 +595,7 @@ function initPlayer(v){
   vd.addEventListener('play', () => { setPlaying(true); if(!ok){ spin(true); arm(); } }); vd.addEventListener('pause', () => setPlaying(false)); vd.addEventListener('ended', () => setPlaying(false));
   vd.addEventListener('waiting', () => spin(true));
   ['playing', 'canplay', 'pause', 'seeked'].forEach(e => vd.addEventListener(e, () => spin(false)));
-  vd.addEventListener('click', toggle);
+  vd.addEventListener('click', tapVid);
   vd.src = cands[0]; arm();
 }
 function watch(id){
