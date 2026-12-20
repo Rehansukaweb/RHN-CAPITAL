@@ -73,7 +73,32 @@ dialog textarea{min-height:80px;resize:vertical}
 .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
 .err{color:var(--red);font-size:12px;margin-top:8px;min-height:16px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--gold);color:#1A1200;font-weight:800;padding:10px 18px;border-radius:999px;z-index:30}
-@media(max-width:560px){.bt span{display:none}.search{display:none}.search.show{display:block}}
+.av{width:36px;height:36px;border-radius:50%;border:1px solid var(--gold2);overflow:hidden;flex:none;display:grid;place-items:center;color:var(--gold);font-weight:800;font-size:12px}
+.av img{width:100%;height:100%;object-fit:cover}
+.card .meta{display:flex;gap:10px;margin-top:10px}.card .meta h3{margin:0 0 2px}
+.pbar{display:none}#sbtn{display:none}
+.acts2{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.ch{display:flex;align-items:center;gap:10px;font-weight:800;padding:10px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);margin-bottom:10px}
+.desc.clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+@media(max-width:700px){
+ header{flex-wrap:wrap;padding:8px 12px;gap:8px}
+ .brand{flex:1}#sbtn{display:inline-block}
+ .search{display:none;order:3;flex:1 0 100%;max-width:none;margin:0}.search.show{display:block}
+ .bt span{display:none}
+ body[data-v=home] main,body[data-v=watch] main{padding:0}
+ body[data-v=home] nav{padding:10px 12px 0}
+ body[data-v=home] .chips{padding:12px 12px}
+ .grid{grid-template-columns:1fr;gap:18px}
+ .card .th{border-radius:0;border:0}.card .meta{padding:0 12px}
+ body[data-v=watch] header,body[data-v=watch] nav{display:none}
+ .pwrap{position:sticky;top:0;z-index:6;background:var(--bg)}
+ .pbar{display:flex;align-items:center;gap:4px;padding:4px 8px;font-weight:800;font-size:13px}
+ .pbar button{background:none;border:0;font-size:28px;line-height:1;padding:0 8px;cursor:pointer}
+ .player{border-radius:0;border:0}
+ .pinfo{padding:0 12px}
+ .watch{gap:0}.watch h1{font-size:17px;margin-top:12px}
+ .rel{flex-direction:column;gap:8px;margin:0 -12px 18px}.rel .th{width:100%;border-radius:0;border:0}.rel>div:last-child{padding:0 12px}
+}
 </style>
 </head>
 <body>
@@ -83,6 +108,7 @@ dialog textarea{min-height:80px;resize:vertical}
     <div class="bt"><b>RHN CAPITAL</b><span>Video</span></div>
   </div>
   <form class="search" id="sf"><input id="sq" type="search" placeholder="Cari video" aria-label="Cari video"></form>
+  <button class="btn" id="sbtn" aria-label="Cari">Cari</button>
   <button class="btn" id="tbtn" aria-label="Ganti tema">Tema</button>
   <button class="btn g" id="lbtn">Masuk</button>
 </header>
@@ -178,13 +204,16 @@ $('vs').onclick = async () => { const fid = driveId($('vurl').value); if(!fid){$
 window.delVid = async id => { if(!admin || !confirm('Hapus video ini dari database?')) return; try { await save(vids.filter(x=>x.id!==id)); toast('Video dihapus'); if(location.hash.startsWith('#v/')) location.hash=''; } catch(e){ toast('Gagal menghapus video'); } };
 
 /* tampilan */
+$('sbtn').onclick = () => { $('sf').classList.toggle('show'); if($('sf').classList.contains('show')) $('sq').focus(); };
 $('sf').onsubmit = e => { e.preventDefault(); q=$('sq').value.trim(); cat='Semua'; if(location.hash) location.hash=''; else render(); };
 $('sq').oninput = e => { if(!e.target.value && q){ q=''; render(); } };
 addEventListener('hashchange', render);
 
-function card(v){return `<div class="card" onclick="location.hash='v/${v.id}'">${thHtml(v)}<h3>${esc(v.title)}</h3><div class="mu">${esc(v.cat||'Umum')} • ${vtxt(v)}${ago(v.t)}</div></div>`}
+const av = () => `<div class="av"><img src="RHN LOGO.jpg" alt="" onerror="this.replaceWith('R')"></div>`;
+function card(v){return `<div class="card" onclick="location.hash='v/${v.id}'">${thHtml(v)}<div class="meta">${av()}<div><h3>${esc(v.title)}</h3><div class="mu">${esc(v.cat||'Umum')} • ${vtxt(v)}${ago(v.t)}</div></div></div></div>`}
 function render(){
   const h = location.hash.slice(1), m = h.match(/^v\/(.+)$/);
+  document.body.dataset.v = m ? 'watch' : (h==='dasbor' && admin ? 'dash' : 'home');
   $('nav').innerHTML = admin ? `<button class="btn${h==='dasbor'?'':' on'}" onclick="location.hash=''">Beranda</button><button class="btn${h==='dasbor'?' on':''}" onclick="location.hash='dasbor'">Dasbor admin</button>` : '';
   if(!ready){ return }
   if(loadErr){ $('app').innerHTML = `<div class="empty"><h2>Video belum bisa dimuat</h2><p>${esc(loadErr)}</p></div>`; return }
@@ -203,11 +232,13 @@ function watch(id){
   if(!v){ $('app').innerHTML = '<div class="empty"><h2>Video tidak ada</h2><p>Mungkin sudah dihapus admin.</p></div>'; return }
   if(!admin && !sessionStorage.getItem('rv_'+id)){ try{sessionStorage.setItem('rv_'+id,'1')}catch(e){} setDoc(doc(db,'downloadClicks','vid_'+id), { day:'vid_'+id, clicks:increment(1), lastAt:serverTimestamp() }, { merge:true }).catch(()=>{}); }
   const rel = vids.filter(x=>x.id!==id).sort((a,b)=>(b.cat===v.cat)-(a.cat===v.cat)).slice(0,12);
-  $('app').innerHTML = `<div class="watch"><div><div class="player"><iframe src="https://drive.google.com/file/d/${esc(v.fid)}/preview" allow="autoplay;fullscreen" allowfullscreen title="${esc(v.title)}"></iframe><div class="blk"></div></div>
-  <h1>${esc(v.title)}</h1><div class="row"><span class="mu">${vtxt(v)}${ago(v.t)} • ${esc(v.cat||'Umum')}</span>
-  <span class="row"><button class="btn" id="sh">Bagikan</button>${admin?`<button class="btn" onclick="openVid('${id}')">Edit</button><button class="btn r" onclick="delVid('${id}')">Hapus</button>`:''}</span></div>
-  ${v.desc?`<div class="desc">${esc(v.desc).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener" style="color:var(--gold);text-decoration:underline">$1</a>')}</div>`:''}</div>
-  <aside>${rel.map(r=>`<div class="rel" onclick="location.hash='v/${r.id}'">${thHtml(r)}<div><h3>${esc(r.title)}</h3><div class="mu">${esc(r.cat||'Umum')}<br>${vtxt(r)}${ago(r.t)}</div></div></div>`).join('')||'<p class="mu">Belum ada video lain.</p>'}</aside></div>`;
+  $('app').innerHTML = `<div class="watch"><div>
+  <div class="pwrap"><div class="pbar"><button onclick="location.hash=''" aria-label="Kembali">&#8249;</button><span>RHN CAPITAL Video</span></div><div class="player"><iframe src="https://drive.google.com/file/d/${esc(v.fid)}/preview" allow="autoplay;fullscreen" allowfullscreen title="${esc(v.title)}"></iframe><div class="blk"></div></div></div>
+  <div class="pinfo"><h1>${esc(v.title)}</h1><div class="mu">${vtxt(v)}${ago(v.t)} • ${esc(v.cat||'Umum')}</div>
+  <div class="acts2"><button class="btn" id="sh">Bagikan</button>${admin?`<button class="btn" onclick="openVid('${id}')">Edit</button><button class="btn r" onclick="delVid('${id}')">Hapus</button>`:''}</div>
+  <div class="ch">${av()}<span>RHN CAPITAL</span></div>
+  ${v.desc?`<div class="desc clamp" onclick="this.classList.toggle('clamp')">${esc(v.desc).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener" style="color:var(--gold);text-decoration:underline">$1</a>')}</div>`:''}</div></div>
+  <aside class="pinfo">${rel.map(r=>`<div class="rel" onclick="location.hash='v/${r.id}'">${thHtml(r)}<div><h3>${esc(r.title)}</h3><div class="mu">${esc(r.cat||'Umum')}<br>${vtxt(r)}${ago(r.t)}</div></div></div>`).join('')||'<p class="mu">Belum ada video lain.</p>'}</aside></div>`;
   $('sh').onclick = () => navigator.clipboard.writeText(location.href).then(()=>toast('Tautan disalin'),()=>toast('Salin tautan dari address bar'));
   document.title = v.title + ' - RHN CAPITAL'; scrollTo(0,0);
 }
