@@ -201,6 +201,39 @@ dialog .acts{margin-top:18px}
   .player iframe{width:100%}
   .blk{top:6px;right:8px;width:44px}
 }
+
+/* ===== pemutar kustom ringkas ===== */
+.vp{background:#000;overflow:hidden;position:relative;border-radius:var(--r)}
+.vp .vbox{position:relative;aspect-ratio:16/9;background:#000}
+.vp video{width:100%;height:100%;display:block;object-fit:contain;background:#000}
+.vp .blk{pointer-events:none;top:6px;right:8px;width:clamp(30px,9%,44px)}
+.vspin{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border:3px solid #fff4;border-top-color:#fff;border-radius:50%;opacity:0;pointer-events:none;animation:vsp .8s linear infinite}
+.vspin.on{opacity:1}@keyframes vsp{to{transform:rotate(360deg)}}
+.vctl{background:#111;padding:2px 10px 8px}
+.vseek{-webkit-appearance:none;appearance:none;display:block;width:100%;height:22px;margin:0;background:transparent;cursor:pointer;--p:0%;touch-action:none}
+.vseek::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(to right,var(--gold,#e0a93b) var(--p),#ffffff33 var(--p))}
+.vseek::-moz-range-track{height:4px;border-radius:4px;background:#ffffff33}
+.vseek::-moz-range-progress{height:4px;border-radius:4px;background:var(--gold,#e0a93b)}
+.vseek::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;border-radius:50%;background:var(--gold,#e0a93b);border:0}
+.vseek::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--gold,#e0a93b);border:0}
+.vrow{display:flex;align-items:center;gap:2px;color:#fff}
+.vb{width:40px;height:40px;flex:none;display:grid;place-items:center;padding:0;border:0;background:transparent;color:#fff;border-radius:50%;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.vb:active{background:#ffffff26}
+.vb svg{width:24px;height:24px}
+.vb.vplay{background:var(--gold,#e0a93b);color:#111;width:42px;height:42px;margin-right:4px}
+.vb.vplay svg{width:24px;height:24px}
+.vb.vtxt{width:auto;min-width:40px;padding:0 6px;border-radius:20px;font:700 13px/1 system-ui,sans-serif}
+.vtime{font:600 12.5px/1 system-ui,sans-serif;color:#e8e8e8;margin-left:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.vrow .sp{flex:1;min-width:2px}
+.vp:fullscreen{display:flex;flex-direction:column;width:100%;height:100%;border-radius:0}
+.vp:-webkit-full-screen{display:flex;flex-direction:column;width:100%;height:100%;border-radius:0}
+.vp:fullscreen .vbox,.vp:-webkit-full-screen .vbox{flex:1;aspect-ratio:auto;min-height:0}
+@media(max-width:700px){
+  .vp{border-radius:0}
+  .vrow{gap:0}.vb{width:38px;height:38px}.vb.vplay{width:40px;height:40px}
+  .vtime{margin-left:4px;font-size:12px}
+}
+@media(max-width:360px){#pb10{display:none}}
 </style>
 </head>
 <body>
@@ -352,28 +385,85 @@ let plRO = null;
 function fitPlayer(){
   const pl = $('player'); if(!pl) return; const f = pl.querySelector('iframe'); if(!f) return;
   const w = pl.clientWidth; if(!w) return;
-  if(w <= 700){
-    /* HP: iframe ukuran asli (tanpa diperkecil) supaya tombol Drive tetap besar, rapi & mudah ditekan.
-       Tinggi minimal 360px agar baris tombol tidak terpotong; video 16:9 otomatis di tengah dengan bingkai hitam. */
-    const h = Math.max(Math.round(w * 9 / 16), 360);
-    pl.style.aspectRatio = 'auto'; pl.style.height = h + 'px';
-    f.style.width = w + 'px'; f.style.height = h + 'px'; f.style.transform = 'none';
-  } else {
-    pl.style.aspectRatio = ''; pl.style.height = '';
-    const bw = Math.max(w, 720);
-    f.style.width = bw + 'px'; f.style.height = (bw * 9 / 16) + 'px'; f.style.transform = 'scale(' + (w / bw) + ')';
-  }
+  /* cadangan (iframe Drive): diperlebar lalu diskalakan ~0.75 agar tombol Drive lebih kecil & tidak terpotong */
+  const bw = Math.max(Math.round(w / 0.75), 640);
+  const bh = Math.max(Math.round(bw * 9 / 16), 360), sc = w / bw;
+  pl.style.aspectRatio = 'auto'; pl.style.height = Math.round(bh * sc) + 'px';
+  f.style.width = bw + 'px'; f.style.height = bh + 'px'; f.style.transform = 'scale(' + sc + ')';
 }
-/* layar penuh di HP: otomatis putar ke landscape supaya video besar & kontrol lega */
 function onFs(){
   const el = document.fullscreenElement || document.webkitFullscreenElement;
   try{
-    if(el && el.tagName === 'IFRAME'){ screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(()=>{}); }
-    else if(!el){ screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); }
+    if(el){ screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(()=>{}); }
+    else { screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); }
   }catch(e){}
+  const b = $('pfs'); if(b) b.classList.toggle('on', !!el);
 }
 document.addEventListener('fullscreenchange', onFs);
 document.addEventListener('webkitfullscreenchange', onFs);
+
+/* ===== pemutar kustom ringkas: kontrol di BAWAH video (tidak menutupi gambar); otomatis pindah ke pemutar Drive bila video tidak bisa diputar langsung ===== */
+const SVG = {
+  play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
+  pause:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>',
+  back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v5h5"/><path d="M3.5 9A9 9 0 1 1 3 13"/><text x="12" y="15.5" font-size="7.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">10</text></svg>',
+  fwd:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4v5h-5"/><path d="M20.5 9A9 9 0 1 0 21 13"/><text x="12" y="15.5" font-size="7.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">10</text></svg>',
+  vol:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 4V5L7 9z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  mute:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 4V5L7 9z"/><path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  fs:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>'
+};
+const fmtT = t => { t = Math.max(0, Math.floor(t || 0)); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), x = t % 60; return (h ? h + ':' + String(m).padStart(2,'0') : m) + ':' + String(x).padStart(2,'0'); };
+const driveSrc = fid => `https://drive.usercontent.google.com/download?id=${encodeURIComponent(fid)}&export=download&confirm=t`;
+function playerHtml(v){
+  return `<div class="vbox" id="pbox"><video id="pv" playsinline webkit-playsinline preload="metadata" poster="${esc(thSrc(v)[0])}" src="${esc(driveSrc(v.fid))}"></video><div class="vspin" id="pspin"></div><div class="blk"><img src="RHN LOGO.jpg" alt="" onerror="this.replaceWith('RHN')"></div></div>
+  <div class="vctl"><input type="range" class="vseek" id="pseek" min="0" max="1000" value="0" step="1" aria-label="Geser posisi video">
+   <div class="vrow"><button class="vb vplay" id="pplay" aria-label="Putar">${SVG.play}</button><button class="vb" id="pb10" aria-label="Mundur 10 detik">${SVG.back}</button><button class="vb" id="pf10" aria-label="Maju 10 detik">${SVG.fwd}</button><span class="vtime" id="ptime">0:00 / 0:00</span><span class="sp"></span><button class="vb vtxt" id="pspd" aria-label="Kecepatan">1x</button><button class="vb" id="pmute" aria-label="Suara">${SVG.vol}</button><button class="vb" id="pfs" aria-label="Layar penuh">${SVG.fs}</button></div></div>`;
+}
+function playerFallback(v){
+  const pl = $('player'); if(!pl || pl.dataset.fb) return; pl.dataset.fb = '1';
+  const vd = $('pv'); if(vd){ try{ vd.pause(); vd.removeAttribute('src'); vd.load(); }catch(e){} }
+  pl.className = 'player';
+  pl.innerHTML = `<iframe src="https://drive.google.com/file/d/${esc(v.fid)}/preview" allow="autoplay;fullscreen" allowfullscreen title="${esc(v.title)}"></iframe><div class="blk"><img src="RHN LOGO.jpg" alt="" onerror="this.replaceWith('RHN')"></div>`;
+  fitPlayer();
+}
+function initPlayer(v){
+  const pl = $('player'), vd = $('pv'); if(!pl || !vd) return;
+  const q = id => $(id), seek = q('pseek');
+  let drag = false, ok = false;
+  const t0 = setTimeout(() => { if(!ok) playerFallback(v); }, 9000);
+  const fail = () => { clearTimeout(t0); playerFallback(v); };
+  vd.addEventListener('error', fail);
+  vd.addEventListener('loadedmetadata', () => { ok = true; clearTimeout(t0); upd(); });
+  const upd = () => {
+    const d = vd.duration || 0, c = vd.currentTime || 0;
+    q('ptime').textContent = fmtT(c) + ' / ' + fmtT(d);
+    if(!drag){ seek.value = d ? Math.round(c / d * 1000) : 0; }
+    seek.style.setProperty('--p', (seek.value / 10) + '%');
+  };
+  const toggle = () => { vd.paused ? vd.play().catch(()=>{}) : vd.pause(); };
+  vd.addEventListener('timeupdate', upd);
+  vd.addEventListener('durationchange', upd);
+  vd.addEventListener('play', () => { q('pplay').innerHTML = SVG.pause; q('pplay').setAttribute('aria-label','Jeda'); });
+  vd.addEventListener('pause', () => { q('pplay').innerHTML = SVG.play; q('pplay').setAttribute('aria-label','Putar'); });
+  vd.addEventListener('waiting', () => q('pspin').classList.add('on'));
+  ['playing','canplay','pause','seeked'].forEach(e => vd.addEventListener(e, () => q('pspin').classList.remove('on')));
+  vd.addEventListener('click', toggle);
+  q('pplay').onclick = toggle;
+  q('pb10').onclick = () => { vd.currentTime = Math.max(0, vd.currentTime - 10); };
+  q('pf10').onclick = () => { vd.currentTime = Math.min(vd.duration || 1e9, vd.currentTime + 10); };
+  const sp = [1, 1.25, 1.5, 2, 0.75]; let si = 0;
+  q('pspd').onclick = () => { si = (si + 1) % sp.length; vd.playbackRate = sp[si]; q('pspd').textContent = sp[si] + 'x'; };
+  q('pmute').onclick = () => { vd.muted = !vd.muted; q('pmute').innerHTML = vd.muted ? SVG.mute : SVG.vol; };
+  q('pfs').onclick = () => {
+    const el = document.fullscreenElement || document.webkitFullscreenElement;
+    if(el){ (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+    const rq = pl.requestFullscreen || pl.webkitRequestFullscreen;
+    if(rq) rq.call(pl); else if(vd.webkitEnterFullscreen) vd.webkitEnterFullscreen();
+  };
+  seek.addEventListener('input', () => { drag = true; const d = vd.duration || 0; if(d) vd.currentTime = seek.value / 1000 * d; upd(); });
+  const end = () => { drag = false; };
+  seek.addEventListener('change', end); seek.addEventListener('pointerup', end); seek.addEventListener('touchend', end);
+}
 function watch(id){
   const v = vids.find(x=>x.id===id);
   if(!v){ $('app').innerHTML = '<div class="empty"><h2>Video tidak ada</h2><p>Mungkin sudah dihapus admin.</p></div>'; return }
@@ -383,13 +473,13 @@ function watch(id){
   wSig = wsg; hSig = null;
   const rel = vids.filter(x=>x.id!==id).sort((a,b)=>(b.cat===v.cat)-(a.cat===v.cat)).slice(0,12);
   $('app').innerHTML = `<div class="watch"><div>
-  <div class="pwrap"><div class="pbar"><button onclick="location.hash=''" aria-label="Kembali">${IC.back}</button><span>RHN CAPITAL Video</span></div><div class="player" id="player"><iframe src="https://drive.google.com/file/d/${esc(v.fid)}/preview" allow="autoplay;fullscreen" allowfullscreen title="${esc(v.title)}"></iframe><div class="blk"><img src="RHN LOGO.jpg" alt="" onerror="this.replaceWith('RHN')"></div></div></div>
+  <div class="pwrap"><div class="pbar"><button onclick="location.hash=''" aria-label="Kembali">${IC.back}</button><span>RHN CAPITAL Video</span></div><div class="vp" id="player">${playerHtml(v)}</div></div>
   <div class="pinfo"><h1>${esc(v.title)}</h1><div class="mu" id="vmeta">${vtxt(v)}${ago(v.t)} • ${esc(v.cat||'Umum')}</div>
   <div class="acts2"><button class="btn pill" id="sh">${IC.share} Bagikan</button>${admin?`<button class="btn pill" onclick="openVid('${id}')">${IC.edit} Edit</button><button class="btn pill r" onclick="delVid('${id}')">${IC.del} Hapus</button>`:''}</div>
   <div class="ch">${av()}<div class="cn"><b>RHN CAPITAL</b><div class="mu">${num(vids.length)} video</div></div></div>
   ${v.desc?`<div class="desc clamp" onclick="this.classList.toggle('clamp')">${esc(v.desc).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener" style="color:var(--gold);text-decoration:underline">$1</a>')}</div>${v.desc.length>90||v.desc.includes('\n')?'<div class="dmore" onclick="this.previousElementSibling.click()">...selengkapnya</div>':''}`:''}</div></div>
   <aside class="pinfo">${rel.length?'<div class="rh">Video lainnya</div>':''}<div class="reld">${rel.map(r=>`<div class="rel" onclick="location.hash='v/${r.id}'">${thHtml(r)}<div><h3>${esc(r.title)}</h3><div class="mu">${esc(r.cat||'Umum')}<br>${vtxt(r)}${ago(r.t)}</div></div></div>`).join('')||'<p class="mu">Belum ada video lain.</p>'}</div><div class="relm">${rel.map(card).join('')}</div></aside></div>`;
-  fitPlayer(); if(plRO) plRO.disconnect(); if(window.ResizeObserver){ plRO = new ResizeObserver(fitPlayer); plRO.observe($('player')); }
+  initPlayer(v); if(plRO) plRO.disconnect(); if(window.ResizeObserver){ plRO = new ResizeObserver(fitPlayer); plRO.observe($('player')); }
   $('sh').onclick = () => navigator.clipboard.writeText(location.href).then(()=>toast('Tautan disalin'),()=>toast('Salin tautan dari address bar'));
   document.title = v.title + ' - RHN CAPITAL'; scrollTo(0,0);
 }
