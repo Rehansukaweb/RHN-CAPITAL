@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RHN CAPITAL Video</title>
+<link rel="icon" type="image/jpeg" href="RHN LOGO.jpg">
+<link rel="apple-touch-icon" href="RHN LOGO.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&family=JetBrains+Mono:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#050505;--bg2:#121215;--bg3:#1A1A1F;--border:#222228;--border2:#33333E;--text:#fff;--text2:#ccc;--text3:#888899;--gold:#FBBF24;--gold2:#F59E0B;--green:#10B981;--red:#F87171;--blue:#3B82F6;--r:20px}
+:root[data-t=light]{--bg:#DFE2E6;--bg2:#E9EDF1;--bg3:#F3F5F7;--border:#C4C9D0;--border2:#9CA3AF;--text:#111827;--text2:#374151;--text3:#5B6472}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.5 'Plus Jakarta Sans',system-ui,sans-serif;min-height:100vh}
+button,input,textarea,select{font:inherit;color:inherit}a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.mono{font-family:'JetBrains Mono',monospace}
+header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--bg);border-bottom:1px solid var(--border)}
+.brand{display:flex;align-items:center;gap:10px;cursor:pointer;flex:none}
+.logo-img{width:42px;height:42px;border-radius:12px;border:1px solid var(--gold2);padding:2px;display:grid;place-items:center;overflow:hidden;color:var(--gold);font-weight:800;font-size:12px}
+.logo-img img{width:100%;height:100%;border-radius:9px;object-fit:cover}
+.bt b{display:block;font-size:16px;font-weight:800;letter-spacing:.5px;line-height:1.1}
+.bt span{font-size:9.5px;font-weight:800;color:var(--gold);letter-spacing:1.5px;text-transform:uppercase}
+.search{flex:1;min-width:0;max-width:520px;margin:0 auto}
+.search input{width:100%;padding:9px 16px;background:var(--bg2);border:1px solid var(--border2);border-radius:999px}
+.btn{border:1px solid var(--border2);background:var(--bg2);border-radius:999px;padding:8px 14px;font-weight:700;font-size:12px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--gold)}
+.btn.g{background:var(--gold);border-color:var(--gold);color:#1A1200}
+.btn.r{color:var(--red);border-color:var(--red);background:transparent}
+.btn:disabled{opacity:.5;cursor:default}
+nav{display:flex;gap:6px;padding:12px 16px 0;max-width:1500px;margin:auto}
+nav .btn.on{background:var(--gold);color:#1A1200;border-color:var(--gold)}
+main{padding:16px;max-width:1500px;margin:auto}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:14px;scrollbar-width:none}
+.chip{padding:7px 14px;border-radius:999px;border:1px solid var(--border2);background:var(--bg2);font-weight:700;font-size:12px;cursor:pointer;white-space:nowrap}
+.chip.on{background:var(--gold);color:#1A1200;border-color:var(--gold)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:20px 16px}
+.th{aspect-ratio:16/9;background:var(--bg3) center/cover;border-radius:16px;border:1px solid var(--border)}
+.card h3{font-size:14px;font-weight:700;margin:10px 0 2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mu{color:var(--text3);font-size:12px}
+.card{cursor:pointer}
+.watch{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:24px}
+@media(max-width:960px){.watch{grid-template-columns:1fr}}
+.player{aspect-ratio:16/9;background:#000;border-radius:var(--r);overflow:hidden;border:1px solid var(--border)}
+.player iframe{width:100%;height:100%;border:0}
+.watch h1{font-size:19px;font-weight:800;margin:14px 0 8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.desc{background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:14px;margin-top:12px;white-space:pre-wrap;word-break:break-word;color:var(--text2)}
+.rel{display:flex;gap:10px;margin-bottom:12px;cursor:pointer}.rel .th{width:160px;flex:none;border-radius:12px}.rel h3{font-size:13px;font-weight:700}
+.empty{text-align:center;padding:60px 16px;color:var(--text3)}.empty h2{color:var(--text);margin-bottom:6px}
+.panel{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:18px;margin-bottom:16px}
+.panel h2{font-size:15px;font-weight:800;margin-bottom:12px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.stat{background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:14px}
+.stat .v{font-size:22px;font-weight:800;color:var(--gold)}.stat .l{font-size:11px;color:var(--text3);font-weight:700}
+.bar{display:grid;grid-template-columns:minmax(80px,200px) 1fr 64px;gap:10px;align-items:center;margin-bottom:8px;font-size:12px}
+.bar i{display:block;height:10px;border-radius:6px;background:linear-gradient(90deg,var(--gold2),var(--gold))}
+.bar span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:12px;min-width:560px}
+th,td{padding:9px 8px;text-align:left;border-bottom:1px solid var(--border)}th{color:var(--text3);font-weight:700}
+td .th{width:84px;border-radius:8px}
+.tact{display:flex;gap:6px}.tact .btn{padding:5px 10px;font-size:11px}
+dialog{background:var(--bg2);color:var(--text);border:1px solid var(--border2);border-radius:var(--r);padding:22px;width:min(480px,94vw)}
+dialog::backdrop{background:#000b}
+dialog h2{margin-bottom:10px;font-size:17px;font-weight:800}
+label{display:block;margin:10px 0 4px;font-size:11px;font-weight:700;color:var(--text3)}
+dialog input,dialog textarea{width:100%;padding:10px 12px;background:var(--bg);border:1px solid var(--border2);border-radius:12px}
+dialog textarea{min-height:80px;resize:vertical}
+.acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.err{color:var(--red);font-size:12px;margin-top:8px;min-height:16px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--gold);color:#1A1200;font-weight:800;padding:10px 18px;border-radius:999px;z-index:30}
+@media(max-width:560px){.bt span{display:none}.search{display:none}.search.show{display:block}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand" onclick="location.hash=''">
+    <div class="logo-img"><img src="RHN LOGO.jpg" alt="RHN Capital Logo" onerror="this.replaceWith('RHN')"></div>
+    <div class="bt"><b>RHN CAPITAL</b><span>Video</span></div>
+  </div>
+  <form class="search" id="sf"><input id="sq" type="search" placeholder="Cari video" aria-label="Cari video"></form>
+  <button class="btn" id="tbtn" aria-label="Ganti tema">Tema</button>
+  <button class="btn g" id="lbtn">Masuk</button>
+</header>
+<nav id="nav"></nav>
+<main id="app"><div class="empty">Memuat video...</div></main>
+
+<dialog id="dLogin">
+  <h2>Masuk admin</h2>
+  <label for="em">Email</label><input id="em" type="email" autocomplete="email">
+  <label for="pw">Kata sandi</label><input id="pw" type="password" autocomplete="current-password">
+  <div class="err" id="lerr"></div>
+  <div class="acts"><button class="btn" id="lx">Batal</button><button class="btn" id="lg">Masuk dengan Google</button><button class="btn g" id="ll">Masuk</button></div>
+</dialog>
+
+<dialog id="dVid">
+  <h2 id="vt">Tambah video</h2>
+  <label for="vurl">Tautan Google Drive</label><input id="vurl" placeholder="https://drive.google.com/file/d/.../view">
+  <label for="vtitle">Judul</label><input id="vtitle">
+  <label for="vcat">Kategori</label><input id="vcat" list="cats" placeholder="Contoh: Edukasi"><datalist id="cats"></datalist>
+  <label for="vdesc">Deskripsi</label><textarea id="vdesc"></textarea>
+  <label for="vth">Thumbnail kustom (opsional, tautan gambar)</label><input id="vth" placeholder="Kosongkan untuk thumbnail otomatis dari Drive">
+  <div class="err" id="verr"></div>
+  <div class="acts"><button class="btn" id="vx">Batal</button><button class="btn g" id="vs">Simpan video</button></div>
+</dialog>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, serverTimestamp, increment } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const app = initializeApp({apiKey:"AIzaSyCz5VpicTxjLeUV-yyc_3QGnui3KrcN8sY",authDomain:"rhncapital-76302.firebaseapp.com",projectId:"rhncapital-76302",storageBucket:"rhncapital-76302.firebasestorage.app",messagingSenderId:"440018597348",appId:"1:440018597348:web:e94b5a4c7c3107831703f1"}, 'rhn-video');
+const auth = getAuth(app), db = getFirestore(app), col = collection(db, 'videos');
+const ADMIN_EMAIL = "rehantop245@gmail.com";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = n => (n || 0).toLocaleString('id-ID');
+let vids = [], admin = false, q = '', cat = 'Semua', editId = null, ready = false, loadErr = '';
+const store = { get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}} };
+let likes = store.get('rhnv_likes') || {};
+
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),2400)}
+function driveId(u){u=(u||'').trim();const m=u.match(/\/d\/([\w-]{10,})/)||u.match(/[?&]id=([\w-]{10,})/)||u.match(/^([\w-]{20,})$/);return m?m[1]:null}
+const thumb = v => v.thumb || `https://drive.google.com/thumbnail?id=${v.fid}&sz=w640`;
+function ago(ts){if(!ts)return 'baru saja';const s=(Date.now()-ts.toMillis())/1000,u=[[31536000,'tahun'],[2592000,'bulan'],[604800,'minggu'],[86400,'hari'],[3600,'jam'],[60,'menit']];for(const[n,l]of u)if(s>=n)return Math.floor(s/n)+' '+l+' lalu';return 'baru saja'}
+const fdate = ts => ts ? ts.toDate().toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'}) : '-';
+
+/* tema */
+document.documentElement.dataset.t = store.get('rhnv_theme') || 'dark';
+$('tbtn').onclick = () => { const n = document.documentElement.dataset.t==='light'?'dark':'light'; document.documentElement.dataset.t=n; store.set('rhnv_theme',n); };
+
+/* data realtime */
+onSnapshot(query(col, orderBy('createdAt','desc')), s => { vids = s.docs.map(d => ({id:d.id, ...d.data()})); ready = true; loadErr=''; render(); },
+  e => { ready = true; loadErr = e.code === 'permission-denied' ? 'Akses data ditolak. Pastikan aturan Firestore untuk koleksi videos sudah diatur.' : 'Gagal memuat video. Periksa koneksi internet.'; render(); });
+
+/* auth */
+onAuthStateChanged(auth, u => { admin = !!u && (u.email||'').toLowerCase() === ADMIN_EMAIL; $('lbtn').textContent = u ? 'Keluar' : 'Masuk'; $('lbtn').className = 'btn' + (u ? '' : ' g'); if(!admin && location.hash==='#dasbor') location.hash=''; render(); });
+$('lbtn').onclick = async () => { if (auth.currentUser) { await signOut(auth); toast('Berhasil keluar'); } else { $('em').value=$('pw').value=''; $('lerr').textContent=''; $('dLogin').showModal(); $('em').focus(); } };
+$('lx').onclick = () => $('dLogin').close();
+const authErr = e => ({'auth/invalid-credential':'Email atau kata sandi salah.','auth/wrong-password':'Email atau kata sandi salah.','auth/user-not-found':'Akun tidak ditemukan.','auth/too-many-requests':'Terlalu banyak percobaan. Coba lagi nanti.','auth/popup-closed-by-user':'Jendela Google ditutup.','auth/network-request-failed':'Tidak ada koneksi internet.','auth/unauthorized-domain':'Domain ini belum diizinkan di Firebase Authentication.'}[e.code] || 'Gagal masuk. Coba lagi.');
+async function afterLogin(){ if((auth.currentUser.email||'').toLowerCase()===ADMIN_EMAIL){ $('dLogin').close(); toast('Selamat datang, admin'); location.hash='dasbor'; } else { await signOut(auth); $('lerr').textContent='Akun ini bukan admin. Penonton tidak perlu masuk.'; } }
+$('ll').onclick = async () => { $('lerr').textContent=''; try { await signInWithEmailAndPassword(auth, $('em').value.trim(), $('pw').value); await afterLogin(); } catch(e){ $('lerr').textContent = authErr(e); } };
+$('lg').onclick = async () => { $('lerr').textContent=''; try { await signInWithPopup(auth, new GoogleAuthProvider()); await afterLogin(); } catch(e){ $('lerr').textContent = authErr(e); } };
+
+/* CRUD admin */
+window.openVid = id => { if(!admin) return; editId = id||null; const v = vids.find(x=>x.id===id)||{}; $('vt').textContent = id?'Edit video':'Tambah video';
+  $('vurl').value = v.fid?`https://drive.google.com/file/d/${v.fid}/view`:''; $('vtitle').value=v.title||''; $('vcat').value=v.cat||''; $('vdesc').value=v.desc||''; $('vth').value=v.thumb||''; $('verr').textContent='';
+  $('cats').innerHTML=[...new Set(vids.map(x=>x.cat).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join(''); $('dVid').showModal(); };
+$('vx').onclick = () => $('dVid').close();
+$('vs').onclick = async () => { const fid = driveId($('vurl').value); if(!fid){$('verr').textContent='Tautan Drive tidak dikenali. Salin dari Bagikan > Salin link.';return}
+  if(!$('vtitle').value.trim()){$('verr').textContent='Judul wajib diisi.';return}
+  const o = {fid, title:$('vtitle').value.trim(), cat:$('vcat').value.trim(), desc:$('vdesc').value.trim(), thumb:$('vth').value.trim()};
+  $('vs').disabled = true;
+  try { if(editId) await updateDoc(doc(db,'videos',editId), o); else await addDoc(col, {...o, views:0, likes:0, createdAt:serverTimestamp()}); $('dVid').close(); toast(editId?'Video diperbarui':'Video ditambahkan'); }
+  catch(e){ $('verr').textContent = e.code==='permission-denied' ? 'Ditolak oleh aturan Firestore. Pastikan aturan admin sudah dipasang.' : 'Gagal menyimpan. Coba lagi.'; }
+  $('vs').disabled = false; };
+window.delVid = async id => { if(!admin || !confirm('Hapus video ini dari database?')) return; try { await deleteDoc(doc(db,'videos',id)); toast('Video dihapus'); if(location.hash.startsWith('#v/')) location.hash=''; } catch(e){ toast('Gagal menghapus video'); } };
+
+/* tampilan */
+$('sf').onsubmit = e => { e.preventDefault(); q=$('sq').value.trim(); cat='Semua'; if(location.hash) location.hash=''; else render(); };
+$('sq').oninput = e => { if(!e.target.value && q){ q=''; render(); } };
+addEventListener('hashchange', render);
+
+function card(v){return `<div class="card" onclick="location.hash='v/${v.id}'"><div class="th" style="background-image:url('${esc(thumb(v))}')"></div><h3>${esc(v.title)}</h3><div class="mu">${esc(v.cat||'Umum')} • ${num(v.views)} x ditonton • ${ago(v.createdAt)}</div></div>`}
+function render(){
+  const h = location.hash.slice(1), m = h.match(/^v\/(.+)$/);
+  $('nav').innerHTML = admin ? `<button class="btn${h==='dasbor'?'':' on'}" onclick="location.hash=''">Beranda</button><button class="btn${h==='dasbor'?' on':''}" onclick="location.hash='dasbor'">Dasbor admin</button>` : '';
+  if(!ready){ return }
+  if(loadErr){ $('app').innerHTML = `<div class="empty"><h2>Video belum bisa dimuat</h2><p>${esc(loadErr)}</p></div>`; return }
+  if(h==='dasbor' && admin) return dash();
+  m ? watch(m[1]) : home();
+}
+function home(){
+  const cs = ['Semua', ...new Set(vids.map(v=>v.cat).filter(Boolean))];
+  const l = vids.filter(v => (cat==='Semua'||v.cat===cat) && (!q || (v.title+' '+(v.desc||'')+' '+(v.cat||'')).toLowerCase().includes(q.toLowerCase())));
+  $('app').innerHTML = `<div class="chips">${cs.map((c,i)=>`<button class="chip${c===cat?' on':''}" data-i="${i}">${esc(c)}</button>`).join('')}</div>`+
+   (l.length ? `<div class="grid">${l.map(card).join('')}</div>` : `<div class="empty"><h2>${vids.length?'Video tidak ditemukan':'Belum ada video'}</h2><p>${vids.length?'Coba kata kunci atau kategori lain.':'Video baru akan muncul di sini.'}</p></div>`);
+  $('app').querySelectorAll('.chip').forEach(b => b.onclick = () => { cat = cs[+b.dataset.i]; render(); });
+}
+function watch(id){
+  const v = vids.find(x=>x.id===id);
+  if(!v){ $('app').innerHTML = '<div class="empty"><h2>Video tidak ada</h2><p>Mungkin sudah dihapus admin.</p></div>'; return }
+  if(!sessionStorage.getItem('rv_'+id)){ try{sessionStorage.setItem('rv_'+id,'1')}catch(e){} updateDoc(doc(db,'videos',id),{views:increment(1)}).catch(()=>{}); }
+  const rel = vids.filter(x=>x.id!==id).sort((a,b)=>(b.cat===v.cat)-(a.cat===v.cat)).slice(0,12);
+  $('app').innerHTML = `<div class="watch"><div><div class="player"><iframe src="https://drive.google.com/file/d/${esc(v.fid)}/preview" allow="autoplay;fullscreen" allowfullscreen title="${esc(v.title)}"></iframe></div>
+  <h1>${esc(v.title)}</h1><div class="row"><span class="mu">${num(v.views)} x ditonton • ${ago(v.createdAt)} • ${esc(v.cat||'Umum')}</span>
+  <span class="row"><button class="btn" id="lk">${likes[id]?'Disukai':'Suka'} • ${num(v.likes)}</button><button class="btn" id="sh">Bagikan</button>${admin?`<button class="btn" onclick="openVid('${id}')">Edit</button><button class="btn r" onclick="delVid('${id}')">Hapus</button>`:''}</span></div>
+  ${v.desc?`<div class="desc">${esc(v.desc).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener" style="color:var(--gold);text-decoration:underline">$1</a>')}</div>`:''}</div>
+  <aside>${rel.map(r=>`<div class="rel" onclick="location.hash='v/${r.id}'"><div class="th" style="background-image:url('${esc(thumb(r))}')"></div><div><h3>${esc(r.title)}</h3><div class="mu">${esc(r.cat||'Umum')}<br>${num(r.views)} x ditonton</div></div></div>`).join('')||'<p class="mu">Belum ada video lain.</p>'}</aside></div>`;
+  $('lk').onclick = () => { const on = !likes[id]; likes[id] = on; store.set('rhnv_likes', likes); updateDoc(doc(db,'videos',id),{likes:increment(on?1:-1)}).catch(()=>toast('Gagal memperbarui suka')); };
+  $('sh').onclick = () => navigator.clipboard.writeText(location.href).then(()=>toast('Tautan disalin'),()=>toast('Salin tautan dari address bar'));
+  document.title = v.title + ' - RHN CAPITAL'; scrollTo(0,0);
+}
+function dash(){
+  document.title = 'Dasbor admin - RHN CAPITAL';
+  const tv = vids.reduce((a,v)=>a+(v.views||0),0), tl = vids.reduce((a,v)=>a+(v.likes||0),0), nc = new Set(vids.map(v=>v.cat).filter(Boolean)).size;
+  const top = [...vids].sort((a,b)=>(b.views||0)-(a.views||0)).slice(0,5), mx = Math.max(1, ...top.map(v=>v.views||0));
+  $('app').innerHTML = `<div class="row" style="margin-bottom:14px"><h2 style="font-size:18px;font-weight:800">Dasbor admin</h2><button class="btn g" onclick="openVid()">Tambah video</button></div>
+  <div class="stats"><div class="stat"><div class="v mono">${num(vids.length)}</div><div class="l">Total video</div></div><div class="stat"><div class="v mono">${num(tv)}</div><div class="l">Total tayangan</div></div><div class="stat"><div class="v mono">${num(tl)}</div><div class="l">Total suka</div></div><div class="stat"><div class="v mono">${num(nc)}</div><div class="l">Kategori</div></div></div>
+  <div class="panel"><h2>Video terpopuler</h2>${top.length?top.map(v=>`<div class="bar"><span>${esc(v.title)}</span><i style="width:${Math.max(3,(v.views||0)/mx*100)}%"></i><span class="mono">${num(v.views)}</span></div>`).join(''):'<p class="mu">Belum ada data tayangan.</p>'}</div>
+  <div class="panel"><h2>Kelola video</h2>${vids.length?`<div class="tw"><table><thead><tr><th>Video</th><th>Kategori</th><th>Tayang</th><th>Suka</th><th>Diunggah</th><th></th></tr></thead><tbody>${vids.map(v=>`<tr><td><div class="row" style="justify-content:flex-start;flex-wrap:nowrap"><div class="th" style="background-image:url('${esc(thumb(v))}')"></div><a href="#v/${v.id}" style="font-weight:700">${esc(v.title)}</a></div></td><td>${esc(v.cat||'Umum')}</td><td class="mono">${num(v.views)}</td><td class="mono">${num(v.likes)}</td><td>${fdate(v.createdAt)}</td><td><div class="tact"><button class="btn" onclick="openVid('${v.id}')">Edit</button><button class="btn r" onclick="delVid('${v.id}')">Hapus</button></div></td></tr>`).join('')}</tbody></table></div>`:'<p class="mu">Belum ada video. Klik Tambah video, lalu tempel tautan Google Drive.</p>'}</div>`;
+}
+</script>
+</body>
+</html>
