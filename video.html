@@ -187,6 +187,19 @@ dialog input:focus,dialog textarea:focus{outline:2px solid var(--gold);outline-o
 .btn.lx{border:0;background:transparent;color:var(--text3);height:40px}
 .btn.lx:hover{color:var(--text)}
 dialog .acts{margin-top:18px}
+
+/* ===== pemutar ===== */
+.player .ppimg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;display:block;z-index:1}
+.player video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:0}
+.player iframe{position:absolute;inset:0}
+.playbtn{position:absolute;inset:0;z-index:2;width:100%;height:100%;border:0;background:transparent;display:grid;place-items:center;cursor:pointer;padding:0;color:#fff}
+.playbtn .pi{width:68px;height:68px;border-radius:50%;background:rgba(0,0,0,.62);border:2px solid #ffffffd9;display:grid;place-items:center;transition:transform .15s}
+.playbtn:active .pi{transform:scale(.93)}
+.playbtn svg{width:30px;height:30px;margin-left:4px}
+.player.loading .playbtn svg{display:none}
+.player.loading .playbtn .pi{border-color:#ffffff40;border-top-color:var(--gold);animation:spn .8s linear infinite}
+@keyframes spn{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.player.loading .playbtn .pi{animation-duration:2s}}
 </style>
 </head>
 <body>
@@ -332,6 +345,29 @@ function home(){
    (l.length ? `<div class="grid">${l.map(card).join('')}</div>` : `<div class="empty"><h2>${vids.length?'Video tidak ditemukan':'Belum ada video'}</h2><p>${vids.length?'Coba kata kunci atau kategori lain.':'Video baru akan muncul di sini.'}</p></div>`);
   $('app').querySelectorAll('.chip').forEach(b => b.onclick = () => { cat = cs[+b.dataset.i]; render(); });
 }
+
+/* pemutar: poster = thumbnail yang sama, video penuh (tidak dipotong), cadangan pemutar Drive */
+const posterSrc = v => { const f = thSrc(v); return [f[0], `https://lh3.googleusercontent.com/d/${v.fid}=w1280`, `https://drive.google.com/thumbnail?id=${v.fid}&sz=w1280`, f[1], f[2]].filter(Boolean); };
+const posterHtml = v => { const l = posterSrc(v); return `<img class="ppimg" src="${esc(l[0])}" data-s="${esc(l.join('|'))}" data-i="0" alt="" referrerpolicy="no-referrer" onerror="thErr(this)">`; };
+function startPlay(v){
+  const pl = $('player'); if(!pl || pl.dataset.on) return; pl.dataset.on = '1'; pl.classList.add('loading');
+  const poster = pl.querySelector('.ppimg'), btn = $('plb');
+  const clean = () => { if(poster) poster.remove(); if(btn) btn.remove(); pl.classList.remove('loading'); };
+  const vid = document.createElement('video');
+  vid.controls = true; vid.playsInline = true; vid.preload = 'auto'; vid.setAttribute('playsinline',''); vid.setAttribute('webkit-playsinline','');
+  vid.title = v.title;
+  let settled = false, timer = 0;
+  const useDrive = () => { if(settled) return; settled = true; clearTimeout(timer); vid.remove();
+    pl.insertAdjacentHTML('beforeend', `<iframe src="https://drive.google.com/file/d/${esc(v.fid)}/preview" allow="autoplay;fullscreen" allowfullscreen title="${esc(v.title)}"></iframe><div class="blk"><img src="RHN LOGO.jpg" alt="" onerror="this.replaceWith('RHN')"></div>`);
+    const f = pl.querySelector('iframe'); f.addEventListener('load', clean); setTimeout(clean, 4000); };
+  vid.addEventListener('error', useDrive);
+  vid.addEventListener('loadedmetadata', () => { settled = true; clearTimeout(timer); });
+  vid.addEventListener('playing', clean);
+  timer = setTimeout(useDrive, 12000);
+  vid.src = `https://drive.usercontent.google.com/download?id=${encodeURIComponent(v.fid)}&export=download&confirm=t`;
+  pl.prepend(vid);
+  const pr = vid.play(); if(pr && pr.catch) pr.catch(() => {});
+}
 function watch(id){
   const v = vids.find(x=>x.id===id);
   if(!v){ $('app').innerHTML = '<div class="empty"><h2>Video tidak ada</h2><p>Mungkin sudah dihapus admin.</p></div>'; return }
@@ -341,12 +377,13 @@ function watch(id){
   wSig = wsg; hSig = null;
   const rel = vids.filter(x=>x.id!==id).sort((a,b)=>(b.cat===v.cat)-(a.cat===v.cat)).slice(0,12);
   $('app').innerHTML = `<div class="watch"><div>
-  <div class="pwrap"><div class="pbar"><button onclick="location.hash=''" aria-label="Kembali">${IC.back}</button><span>RHN CAPITAL Video</span></div><div class="player"><iframe src="https://drive.google.com/file/d/${esc(v.fid)}/preview" allow="autoplay;fullscreen" allowfullscreen title="${esc(v.title)}"></iframe><div class="blk"><img src="RHN LOGO.jpg" alt="" onerror="this.replaceWith('RHN')"></div></div></div>
+  <div class="pwrap"><div class="pbar"><button onclick="location.hash=''" aria-label="Kembali">${IC.back}</button><span>RHN CAPITAL Video</span></div><div class="player" id="player">${posterHtml(v)}<button class="playbtn" id="plb" aria-label="Putar video"><span class="pi"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></span></button></div></div>
   <div class="pinfo"><h1>${esc(v.title)}</h1><div class="mu" id="vmeta">${vtxt(v)}${ago(v.t)} • ${esc(v.cat||'Umum')}</div>
   <div class="acts2"><button class="btn pill" id="sh">${IC.share} Bagikan</button>${admin?`<button class="btn pill" onclick="openVid('${id}')">${IC.edit} Edit</button><button class="btn pill r" onclick="delVid('${id}')">${IC.del} Hapus</button>`:''}</div>
   <div class="ch">${av()}<div class="cn"><b>RHN CAPITAL</b><div class="mu">${num(vids.length)} video</div></div></div>
   ${v.desc?`<div class="desc clamp" onclick="this.classList.toggle('clamp')">${esc(v.desc).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener" style="color:var(--gold);text-decoration:underline">$1</a>')}</div>${v.desc.length>90||v.desc.includes('\n')?'<div class="dmore" onclick="this.previousElementSibling.click()">...selengkapnya</div>':''}`:''}</div></div>
   <aside class="pinfo">${rel.length?'<div class="rh">Video lainnya</div>':''}<div class="reld">${rel.map(r=>`<div class="rel" onclick="location.hash='v/${r.id}'">${thHtml(r)}<div><h3>${esc(r.title)}</h3><div class="mu">${esc(r.cat||'Umum')}<br>${vtxt(r)}${ago(r.t)}</div></div></div>`).join('')||'<p class="mu">Belum ada video lain.</p>'}</div><div class="relm">${rel.map(card).join('')}</div></aside></div>`;
+  $('plb').onclick = () => startPlay(v);
   $('sh').onclick = () => navigator.clipboard.writeText(location.href).then(()=>toast('Tautan disalin'),()=>toast('Salin tautan dari address bar'));
   document.title = v.title + ' - RHN CAPITAL'; scrollTo(0,0);
 }
