@@ -46,9 +46,8 @@ main{padding:16px;max-width:1500px;margin:auto}
 .card{cursor:pointer}
 .watch{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:24px}
 @media(max-width:960px){.watch{grid-template-columns:1fr}}
-.blk{position:absolute;top:0;right:0;width:96px;height:96px;z-index:2}
-.player.fb{aspect-ratio:auto;height:0;padding-bottom:calc(56.25% + 80px);background:#000}
-.player.fb iframe{position:absolute;left:0;top:-80px;width:100%;height:calc(100% + 80px)}
+.blk{position:absolute;top:14px;right:20px;width:70px;height:70px;z-index:2;border-radius:16px;background:#050b1a;border:1px solid var(--gold2);display:grid;place-items:center;overflow:hidden;color:var(--gold);font-weight:800;font-size:13px}
+.blk img{width:100%;height:100%;object-fit:cover;display:block}
 .relm{display:none}
 .player video{width:100%;height:100%;display:block;background:#000;object-fit:contain}
 .player{position:relative;aspect-ratio:16/9;background:#000;border-radius:var(--r);overflow:hidden;border:1px solid var(--border)}
@@ -103,6 +102,7 @@ dialog textarea{min-height:80px;resize:vertical}
  .player{border-radius:0;border:0}
  .pinfo{padding:0 12px}
  .watch{gap:0}.watch h1{font-size:17px;margin-top:12px}
+ .blk{top:8px;right:12px;width:56px;height:56px;border-radius:13px}
  .reld{display:none}.relm{display:grid;gap:16px;margin:16px 0 16px}
 }
 </style>
@@ -239,16 +239,12 @@ function watch(id){
   if(!admin && !sessionStorage.getItem('rv_'+id)){ try{sessionStorage.setItem('rv_'+id,'1')}catch(e){} setDoc(doc(db,'downloadClicks','vid_'+id), { day:'vid_'+id, clicks:increment(1), lastAt:serverTimestamp() }, { merge:true }).catch(()=>{}); }
   const rel = vids.filter(x=>x.id!==id).sort((a,b)=>(b.cat===v.cat)-(a.cat===v.cat)).slice(0,12);
   $('app').innerHTML = `<div class="watch"><div>
-  <div class="pwrap"><div class="pbar"><button onclick="location.hash=''" aria-label="Kembali">&#8249;</button><span>RHN CAPITAL Video</span></div><div class="player" id="pl"><video id="pv" playsinline controls controlsList="nodownload noremoteplayback" disablepictureinpicture preload="metadata" poster="${esc(thSrc(v)[0])}" src="https://drive.usercontent.google.com/download?id=${esc(v.fid)}&export=download&confirm=t" oncontextmenu="return false"></video></div></div>
+  <div class="pwrap"><div class="pbar"><button onclick="location.hash=''" aria-label="Kembali">&#8249;</button><span>RHN CAPITAL Video</span></div><div class="player"><iframe src="https://drive.google.com/file/d/${esc(v.fid)}/preview" allow="autoplay;fullscreen" allowfullscreen title="${esc(v.title)}"></iframe><div class="blk"><img src="RHN LOGO.jpg" alt="" onerror="this.replaceWith('RHN')"></div></div></div>
   <div class="pinfo"><h1>${esc(v.title)}</h1><div class="mu">${vtxt(v)}${ago(v.t)} • ${esc(v.cat||'Umum')}</div>
   <div class="acts2"><button class="btn" id="sh">Bagikan</button>${admin?`<button class="btn" onclick="openVid('${id}')">Edit</button><button class="btn r" onclick="delVid('${id}')">Hapus</button>`:''}</div>
   <div class="ch">${av()}<span>RHN CAPITAL</span></div>
   ${v.desc?`<div class="desc clamp" onclick="this.classList.toggle('clamp')">${esc(v.desc).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener" style="color:var(--gold);text-decoration:underline">$1</a>')}</div>`:''}</div></div>
   <aside class="pinfo"><div class="reld">${rel.map(r=>`<div class="rel" onclick="location.hash='v/${r.id}'">${thHtml(r)}<div><h3>${esc(r.title)}</h3><div class="mu">${esc(r.cat||'Umum')}<br>${vtxt(r)}${ago(r.t)}</div></div></div>`).join('')||'<p class="mu">Belum ada video lain.</p>'}</div><div class="relm">${rel.map(card).join('')}</div></aside></div>`;
-  const pv = $('pv'); let fell = false, tm;
-  const fb = () => { if (fell) return; fell = true; clearTimeout(tm); const pl = $('pl'); if (pl) { pl.classList.add('fb'); pl.innerHTML = `<iframe src="https://drive.google.com/file/d/${esc(v.fid)}/preview" allow="autoplay;fullscreen" allowfullscreen title="${esc(v.title)}"></iframe><div class="blk"></div>`; } };
-  tm = setTimeout(() => { if (pv.readyState === 0) fb(); }, 12000);
-  pv.addEventListener('error', fb); pv.addEventListener('loadedmetadata', () => clearTimeout(tm));
   $('sh').onclick = () => navigator.clipboard.writeText(location.href).then(()=>toast('Tautan disalin'),()=>toast('Salin tautan dari address bar'));
   document.title = v.title + ' - RHN CAPITAL'; scrollTo(0,0);
 }
