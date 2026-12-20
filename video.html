@@ -46,7 +46,10 @@ main{padding:16px;max-width:1500px;margin:auto}
 .card{cursor:pointer}
 .watch{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:24px}
 @media(max-width:960px){.watch{grid-template-columns:1fr}}
-.blk{position:absolute;top:12px;right:12px;width:84px;height:84px;z-index:2;border-radius:16px;background:rgba(0,0,0,.5);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}
+.blk{position:absolute;top:0;right:0;width:96px;height:96px;z-index:2}
+.player.fb{aspect-ratio:auto;height:0;padding-bottom:calc(56.25% + 80px);background:#000}
+.player.fb iframe{position:absolute;left:0;top:-80px;width:100%;height:calc(100% + 80px)}
+.relm{display:none}
 .player video{width:100%;height:100%;display:block;background:#000;object-fit:contain}
 .player{position:relative;aspect-ratio:16/9;background:#000;border-radius:var(--r);overflow:hidden;border:1px solid var(--border)}
 .player iframe{width:100%;height:100%;border:0}
@@ -91,7 +94,7 @@ dialog textarea{min-height:80px;resize:vertical}
  body[data-v=home] main,body[data-v=watch] main{padding:0}
  body[data-v=home] nav{padding:10px 12px 0}
  body[data-v=home] .chips{padding:12px 12px}
- .grid{grid-template-columns:1fr;gap:18px}
+ .grid{grid-template-columns:1fr;gap:16px}
  .card .th{border-radius:0;border:0}.card .meta{padding:0 12px}
  body[data-v=watch] header,body[data-v=watch] nav{display:none}
  .pwrap{position:sticky;top:0;z-index:6;background:var(--bg)}
@@ -100,7 +103,7 @@ dialog textarea{min-height:80px;resize:vertical}
  .player{border-radius:0;border:0}
  .pinfo{padding:0 12px}
  .watch{gap:0}.watch h1{font-size:17px;margin-top:12px}
- .rel{flex-direction:column;gap:8px;margin:0 -12px 18px}.rel .th{width:100%;border-radius:0;border:0}.rel>div:last-child{padding:0 12px}
+ .reld{display:none}.relm{display:grid;gap:16px;margin:16px 0 16px}
 }
 </style>
 </head>
@@ -241,9 +244,9 @@ function watch(id){
   <div class="acts2"><button class="btn" id="sh">Bagikan</button>${admin?`<button class="btn" onclick="openVid('${id}')">Edit</button><button class="btn r" onclick="delVid('${id}')">Hapus</button>`:''}</div>
   <div class="ch">${av()}<span>RHN CAPITAL</span></div>
   ${v.desc?`<div class="desc clamp" onclick="this.classList.toggle('clamp')">${esc(v.desc).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener" style="color:var(--gold);text-decoration:underline">$1</a>')}</div>`:''}</div></div>
-  <aside class="pinfo">${rel.map(r=>`<div class="rel" onclick="location.hash='v/${r.id}'">${thHtml(r)}<div><h3>${esc(r.title)}</h3><div class="mu">${esc(r.cat||'Umum')}<br>${vtxt(r)}${ago(r.t)}</div></div></div>`).join('')||'<p class="mu">Belum ada video lain.</p>'}</aside></div>`;
+  <aside class="pinfo"><div class="reld">${rel.map(r=>`<div class="rel" onclick="location.hash='v/${r.id}'">${thHtml(r)}<div><h3>${esc(r.title)}</h3><div class="mu">${esc(r.cat||'Umum')}<br>${vtxt(r)}${ago(r.t)}</div></div></div>`).join('')||'<p class="mu">Belum ada video lain.</p>'}</div><div class="relm">${rel.map(card).join('')}</div></aside></div>`;
   const pv = $('pv'); let fell = false, tm;
-  const fb = () => { if (fell) return; fell = true; clearTimeout(tm); const pl = $('pl'); if (pl) pl.innerHTML = `<iframe src="https://drive.google.com/file/d/${esc(v.fid)}/preview" allow="autoplay;fullscreen" allowfullscreen title="${esc(v.title)}"></iframe><div class="blk"></div>`; };
+  const fb = () => { if (fell) return; fell = true; clearTimeout(tm); const pl = $('pl'); if (pl) { pl.classList.add('fb'); pl.innerHTML = `<iframe src="https://drive.google.com/file/d/${esc(v.fid)}/preview" allow="autoplay;fullscreen" allowfullscreen title="${esc(v.title)}"></iframe><div class="blk"></div>`; } };
   tm = setTimeout(() => { if (pv.readyState === 0) fb(); }, 12000);
   pv.addEventListener('error', fb); pv.addEventListener('loadedmetadata', () => clearTimeout(tm));
   $('sh').onclick = () => navigator.clipboard.writeText(location.href).then(()=>toast('Tautan disalin'),()=>toast('Salin tautan dari address bar'));
