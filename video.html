@@ -193,6 +193,14 @@ dialog .acts{margin-top:18px}
 .player iframe:fullscreen{width:100%!important;height:100%!important;transform:none!important}
 .player iframe:-webkit-full-screen{width:100%!important;height:100%!important;transform:none!important}
 .blk{width:clamp(36px,10%,52px);top:4px;right:4px;border-radius:10px;opacity:.95}
+
+/* ===== perbaikan pemutar di HP ===== */
+@media(max-width:700px){
+  .pwrap{position:relative;top:auto}
+  .player{background:#000;border-radius:0;border:0;width:100%}
+  .player iframe{width:100%}
+  .blk{top:6px;right:8px;width:44px}
+}
 </style>
 </head>
 <body>
@@ -344,9 +352,28 @@ let plRO = null;
 function fitPlayer(){
   const pl = $('player'); if(!pl) return; const f = pl.querySelector('iframe'); if(!f) return;
   const w = pl.clientWidth; if(!w) return;
-  const bw = Math.max(w, 720);
-  f.style.width = bw + 'px'; f.style.height = (bw * 9 / 16) + 'px'; f.style.transform = 'scale(' + (w / bw) + ')';
+  if(w <= 700){
+    /* HP: iframe ukuran asli (tanpa diperkecil) supaya tombol Drive tetap besar, rapi & mudah ditekan.
+       Tinggi minimal 360px agar baris tombol tidak terpotong; video 16:9 otomatis di tengah dengan bingkai hitam. */
+    const h = Math.max(Math.round(w * 9 / 16), 360);
+    pl.style.aspectRatio = 'auto'; pl.style.height = h + 'px';
+    f.style.width = w + 'px'; f.style.height = h + 'px'; f.style.transform = 'none';
+  } else {
+    pl.style.aspectRatio = ''; pl.style.height = '';
+    const bw = Math.max(w, 720);
+    f.style.width = bw + 'px'; f.style.height = (bw * 9 / 16) + 'px'; f.style.transform = 'scale(' + (w / bw) + ')';
+  }
 }
+/* layar penuh di HP: otomatis putar ke landscape supaya video besar & kontrol lega */
+function onFs(){
+  const el = document.fullscreenElement || document.webkitFullscreenElement;
+  try{
+    if(el && el.tagName === 'IFRAME'){ screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(()=>{}); }
+    else if(!el){ screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); }
+  }catch(e){}
+}
+document.addEventListener('fullscreenchange', onFs);
+document.addEventListener('webkitfullscreenchange', onFs);
 function watch(id){
   const v = vids.find(x=>x.id===id);
   if(!v){ $('app').innerHTML = '<div class="empty"><h2>Video tidak ada</h2><p>Mungkin sudah dihapus admin.</p></div>'; return }
