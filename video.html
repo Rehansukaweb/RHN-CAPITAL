@@ -103,7 +103,7 @@ dialog textarea{min-height:80px;resize:vertical}
  .pinfo{padding:0 12px}
  .watch{gap:0}.watch h1{font-size:17px;margin-top:12px}
  .blk{top:8px;right:12px;width:56px;height:56px;border-radius:13px}
- .reld{display:none}.relm{display:grid;gap:16px;margin:16px 0 16px}
+ .reld{display:none}.relm{display:grid;gap:16px;margin:16px -12px}
 }
 </style>
 </head>
@@ -122,7 +122,7 @@ dialog textarea{min-height:80px;resize:vertical}
 <main id="app"><div class="empty">Memuat video...</div></main>
 
 <dialog id="dLogin">
-  <h2>Masuk admin</h2>
+  <h2>Masuk</h2>
   <label for="em">Email</label><input id="em" type="email" autocomplete="email">
   <label for="pw">Kata sandi</label><input id="pw" type="password" autocomplete="current-password">
   <div class="err" id="lerr"></div>
@@ -190,7 +190,7 @@ onAuthStateChanged(auth, u => { if(loadErr) listen(); listenCounts(); admin = !!
 $('lbtn').onclick = async () => { if (auth.currentUser) { await signOut(auth); toast('Berhasil keluar'); } else { $('em').value=$('pw').value=''; $('lerr').textContent=''; $('dLogin').showModal(); $('em').focus(); } };
 $('lx').onclick = () => $('dLogin').close();
 const authErr = e => ({'auth/invalid-credential':'Email atau kata sandi salah.','auth/wrong-password':'Email atau kata sandi salah.','auth/user-not-found':'Akun tidak ditemukan.','auth/too-many-requests':'Terlalu banyak percobaan. Coba lagi nanti.','auth/popup-closed-by-user':'Jendela Google ditutup.','auth/network-request-failed':'Tidak ada koneksi internet.','auth/unauthorized-domain':'Domain ini belum diizinkan di Firebase Authentication.'}[e.code] || 'Gagal masuk. Coba lagi.');
-async function afterLogin(){ if((auth.currentUser.email||'').toLowerCase()===ADMIN_EMAIL){ $('dLogin').close(); toast('Selamat datang, admin'); location.hash='dasbor'; } else { await signOut(auth); $('lerr').textContent='Akun ini bukan admin. Penonton tidak perlu masuk.'; } }
+async function afterLogin(){ const adm = (auth.currentUser.email||'').toLowerCase() === ADMIN_EMAIL; $('dLogin').close(); toast(adm ? 'Selamat datang, admin' : 'Login berhasil'); if(adm) location.hash='dasbor'; }
 $('ll').onclick = async () => { $('lerr').textContent=''; try { await signInWithEmailAndPassword(auth, $('em').value.trim(), $('pw').value); await afterLogin(); } catch(e){ $('lerr').textContent = authErr(e); } };
 $('lg').onclick = async () => { $('lerr').textContent=''; try { await signInWithPopup(auth, new GoogleAuthProvider()); await afterLogin(); } catch(e){ $('lerr').textContent = authErr(e); } };
 
