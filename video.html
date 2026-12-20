@@ -2,7 +2,8 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f0f0f">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <title>RHN CAPITAL Video</title>
@@ -11,8 +12,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&family=JetBrains+Mono:wght@700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#050505;--bg2:#121215;--bg3:#1A1A1F;--border:#222228;--border2:#33333E;--text:#fff;--text2:#ccc;--text3:#888899;--gold:#FBBF24;--gold2:#F59E0B;--green:#10B981;--red:#F87171;--blue:#3B82F6;--r:20px}
-:root[data-t=light]{--bg:#DFE2E6;--bg2:#E9EDF1;--bg3:#F3F5F7;--border:#C4C9D0;--border2:#9CA3AF;--text:#111827;--text2:#374151;--text3:#5B6472}
+:root{--bg:#0f0f0f;--bg2:#1c1c1c;--bg3:#272727;--border:#2e2e2e;--border2:#3f3f3f;--text:#f1f1f1;--text2:#d6d6d6;--text3:#aaaaaa;--gold:#FBBF24;--gold2:#F59E0B;--green:#10B981;--red:#F87171;--blue:#3B82F6;--r:20px}
+:root[data-t=light]{--bg:#ffffff;--bg2:#f7f7f7;--bg3:#f0f0f0;--border:#e5e5e5;--border2:#cfcfcf;--text:#0f0f0f;--text2:#333333;--text3:#606060}
 *{box-sizing:border-box;margin:0}
 body{background:var(--bg);color:var(--text);font:14px/1.5 'Plus Jakarta Sans',system-ui,sans-serif;min-height:100vh}
 button,input,textarea,select{font:inherit;color:inherit}a{color:inherit;text-decoration:none}
@@ -51,6 +52,37 @@ main{padding:16px;max-width:1500px;margin:auto}
 .relm{display:none}
 .gate{text-align:center;padding:60px 16px;max-width:380px;margin:auto}.gate .logo-img{width:84px;height:84px;margin:0 auto 16px;border-radius:22px}.gate h2{font-size:20px;font-weight:800;margin-bottom:6px}.gate p{margin-bottom:18px}
 body[data-v=gate] .search,body[data-v=gate] #sbtn{display:none}
+body[data-v=feed]{overflow:hidden}
+body[data-v=feed] header,body[data-v=feed] nav{display:none}
+body[data-v=feed] main{padding:0;max-width:none}
+#feed{position:fixed;inset:0;overflow-y:scroll;scroll-snap-type:y mandatory;background:#000;z-index:1;overscroll-behavior:contain;scrollbar-width:none}
+#feed::-webkit-scrollbar{display:none}
+.reel{height:100vh;height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;position:relative;background:#000;overflow:hidden;color:#fff}
+.stage{position:absolute;inset:0}
+.stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+.pimg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.info{position:absolute;left:14px;right:84px;bottom:calc(112px + env(safe-area-inset-bottom));z-index:3;pointer-events:none;text-shadow:0 1px 4px #000}
+.chn{display:flex;align-items:center;gap:8px;font-weight:800;margin-bottom:6px}
+.chn .av{width:32px;height:32px}
+.tt{font-size:15px;font-weight:800;line-height:1.3}
+.mu2{font-size:12px;color:#ddd;margin:2px 0 4px}
+.dd{font-size:13px;color:#eee;white-space:pre-wrap;word-break:break-word;pointer-events:auto;max-height:30vh;overflow:auto}
+.dd.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.acts{position:absolute;right:10px;bottom:calc(122px + env(safe-area-inset-bottom));z-index:3;display:flex;flex-direction:column;gap:12px;align-items:center}
+.vcw{display:flex;flex-direction:column;align-items:center;font-size:11px;font-weight:800;text-shadow:0 1px 3px #000}
+.ib{width:44px;height:44px;border-radius:50%;border:1px solid #ffffff30;background:#000a;color:#fff;display:grid;place-items:center;cursor:pointer;flex:none;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.ib:hover{border-color:var(--gold)}
+.ib.d{color:var(--red)}
+.topc{position:fixed;top:calc(10px + env(safe-area-inset-top));left:10px;z-index:6;display:flex;gap:8px;max-width:calc(100% - 100px)}
+.nv{position:fixed;right:18px;top:50%;transform:translateY(-50%);z-index:6;display:none;flex-direction:column;gap:10px}
+@media(min-width:701px){.nv{display:flex}.info{left:24px}}
+.sheet{position:fixed;inset:0;z-index:15;background:#000c;display:grid;place-items:start center;padding:60px 14px}
+.sheet[hidden]{display:none}
+.sbox{background:var(--bg2);color:var(--text);border:1px solid var(--border2);border-radius:20px;padding:16px;width:min(520px,100%)}
+.sbox input{width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--border2);border-radius:999px;margin-bottom:12px}
+.sbox .chips{flex-wrap:wrap;overflow:visible}
+.noreel{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#aaa;padding:20px}
+.noreel h2{color:#fff;margin-bottom:6px}
 .player video{width:100%;height:100%;display:block;background:#000;object-fit:contain}
 .player{position:relative;aspect-ratio:16/9;background:#000;border-radius:var(--r);overflow:hidden;border:1px solid var(--border)}
 .player iframe{width:100%;height:100%;border:0}
@@ -107,6 +139,64 @@ dialog textarea{min-height:80px;resize:vertical}
  .blk{top:8px;right:12px;width:56px;height:56px;border-radius:13px}
  .reld{display:none}.relm{display:grid;gap:16px;margin:16px -12px}
 }
+
+/* ===== gaya YouTube ===== */
+html{-webkit-text-size-adjust:100%}
+body{-webkit-tap-highlight-color:transparent}
+header{padding-top:calc(8px + env(safe-area-inset-top));border-bottom:0}
+.bt b{font-size:17px}
+.icb{width:40px;height:40px;padding:0;border:0;background:transparent;border-radius:50%;display:grid;place-items:center;cursor:pointer;flex:none}
+.icb:hover{background:var(--bg3);border-color:transparent}
+.icb svg{width:22px;height:22px}
+.chips{gap:8px}
+.chip{background:var(--bg3);border:0;padding:8px 14px;font-size:13px;font-weight:600;color:var(--text)}
+.chip.on{background:var(--text);color:var(--bg)}
+.grid{gap:26px 16px}
+.th{border-radius:12px;border:0}
+.card:active .th{opacity:.85}
+.card .meta{display:flex;gap:12px;margin-top:12px}
+.card .av{width:40px;height:40px}
+.card h3{font-size:15px;font-weight:600;line-height:1.35;margin:0 0 3px}
+.mu{font-size:12.5px;line-height:1.45}
+.rel h3{font-size:14px;font-weight:600;line-height:1.35}
+.ch{border:0;padding:8px 0 12px;margin:0;gap:12px}
+.ch .av{width:40px;height:40px}
+.ch .cn{line-height:1.3}
+.ch .cn .mu{font-weight:500}
+.watch h1{font-size:19px;font-weight:700;line-height:1.3}
+.acts2{display:flex;gap:8px;overflow-x:auto;flex-wrap:nowrap;margin:12px 0 8px;scrollbar-width:none}
+.acts2::-webkit-scrollbar{display:none}
+.pill{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 16px;font-size:14px;font-weight:600;background:var(--bg3);border:0;flex:none}
+.pill:hover{background:var(--border2)}
+.pill svg{width:18px;height:18px}
+.pill.r{border:0;background:var(--bg3);color:var(--red)}
+.desc{background:var(--bg3);border:0;border-radius:12px;padding:12px;font-size:13.5px;line-height:1.5;margin-top:4px}
+.desc.clamp{display:block;-webkit-line-clamp:unset;padding-bottom:0;border-bottom:12px solid var(--bg3);max-height:calc(4.5em + 24px);overflow:hidden}
+.dmore{font-size:12px;font-weight:700;color:var(--text3);margin:6px 2px 0;cursor:pointer}
+.desc:not(.clamp)+.dmore{display:none}
+.rh{font-size:15px;font-weight:700;margin:20px 0 12px}
+.player{background:#000;border:0}
+.blk{width:clamp(40px,14%,64px);height:auto;aspect-ratio:1;border-radius:12px;top:8px;right:10px}
+dialog{max-height:90vh;max-height:90dvh;overflow:auto}
+@media(max-width:700px){
+ header{padding:8px 8px 8px 12px;padding-top:calc(8px + env(safe-area-inset-top));gap:2px}
+ body[data-v=home] .chips{padding:10px 12px 14px}
+ .grid{gap:24px}
+ .card .th{border-radius:0}
+ .card .meta{padding:0 12px}
+ .watch{display:block}
+ .watch>div{display:contents}
+ .pwrap{padding-top:env(safe-area-inset-top);background:var(--bg)}
+ .pbar{height:44px;padding:0 4px;gap:2px;font-size:14px;font-weight:700}
+ .pbar button{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;padding:0;font-size:inherit}
+ .pbar button:active{background:var(--bg3)}
+ .pbar svg{width:24px;height:24px}
+ .player{border-radius:0}
+ .watch h1{font-size:18px;margin:12px 0 4px}
+ .relm{gap:24px;margin:8px -12px 24px}
+ .rh{margin-top:24px}
+ .toast{bottom:calc(24px + env(safe-area-inset-bottom))}
+}
 </style>
 </head>
 <body>
@@ -116,8 +206,8 @@ dialog textarea{min-height:80px;resize:vertical}
     <div class="bt"><b>RHN CAPITAL</b><span>Video</span></div>
   </div>
   <form class="search" id="sf"><input id="sq" type="search" placeholder="Cari video" aria-label="Cari video"></form>
-  <button class="btn" id="sbtn" aria-label="Cari">Cari</button>
-  <button class="btn" id="tbtn" aria-label="Ganti tema">Tema</button>
+  <button class="btn icb" id="sbtn" aria-label="Cari"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></button>
+  <button class="btn icb" id="tbtn" aria-label="Ganti tema"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
   <button class="btn g" id="lbtn">Masuk</button>
 </header>
 <nav id="nav"></nav>
@@ -170,7 +260,7 @@ document.documentElement.dataset.t = store.get('rhnv_theme') || 'dark';
 $('tbtn').onclick = () => { const n = document.documentElement.dataset.t==='light'?'dark':'light'; document.documentElement.dataset.t=n; store.set('rhnv_theme',n); };
 
 /* data realtime: seluruh daftar video disimpan di satu dokumen appConfig/videoList */
-let authReady = false, user = null, gateShown = false;
+let authReady = false, user = null, gateShown = false, feedSig = null, activeId = null, io = null;
 let counts = {}, viewsOk = false, unsub2 = null;
 const vtxt = v => viewsOk ? num(counts[v.id]) + ' x ditonton • ' : '';
 function listenCounts(){
@@ -225,18 +315,23 @@ function card(v){return `<div class="card" onclick="location.hash='v/${v.id}'">$
 function render(){
   const h = location.hash.slice(1), m = h.match(/^v\/(.+)$/);
   document.body.dataset.v = m ? 'watch' : (h==='dasbor' && admin ? 'dash' : 'home');
-  if(!authReady){ document.body.dataset.v='gate'; $('nav').innerHTML=''; $('app').innerHTML='<div class="empty">Memuat...</div>'; return }
-  if(!user){ document.body.dataset.v='gate'; $('nav').innerHTML=''; document.title='RHN CAPITAL Video';
+  if(!authReady){ hSig=wSig=null; document.body.dataset.v='gate'; $('nav').innerHTML=''; $('app').innerHTML='<div class="empty">Memuat...</div>'; return }
+  if(!user){ hSig=wSig=null; feedSig=null; document.body.dataset.v='gate'; $('nav').innerHTML=''; document.title='RHN CAPITAL Video';
     $('app').innerHTML='<div class="gate"><div class="logo-img"><img src="RHN LOGO.jpg" alt="" onerror="this.replaceWith(\'RHN\')"></div><h2>Masuk untuk menonton</h2><p class="mu">Login dulu supaya video RHN CAPITAL bisa diputar.</p><button class="btn g" id="gl">Masuk</button></div>'; $('gl').onclick=openLogin; return }
   $('nav').innerHTML = admin ? `<button class="btn${h==='dasbor'?'':' on'}" onclick="location.hash=''">Beranda</button><button class="btn${h==='dasbor'?' on':''}" onclick="location.hash='dasbor'">Dasbor admin</button>` : '';
   if(!ready){ $('app').innerHTML='<div class="empty">Memuat video...</div>'; return }
   if(loadErr){ $('app').innerHTML = `<div class="empty"><h2>Video belum bisa dimuat</h2><p>${esc(loadErr)}</p></div>`; return }
-  if(h==='dasbor' && admin) return dash();
-  m ? watch(m[1]) : home();
+  if(h==='dasbor' && admin){ hSig=wSig=null; return dash(); }
+  if(m) return watch(m[1]);
+  home();
 }
+let hSig = null, wSig = null;
 function home(){
   const cs = ['Semua', ...new Set(vids.map(v=>v.cat).filter(Boolean))];
   const l = vids.filter(v => (cat==='Semua'||v.cat===cat) && (!q || (v.title+' '+(v.desc||'')+' '+(v.cat||'')).toLowerCase().includes(q.toLowerCase())));
+  const sig = JSON.stringify([l.map(v=>[v.id,v.title,v.cat,v.thumb,v.fid,v.t]), cs, cat, q, viewsOk ? l.map(v=>counts[v.id]||0) : 0]);
+  if(sig === hSig && $('app').querySelector('.grid,.empty')) return;
+  hSig = sig; wSig = null; document.title = 'RHN CAPITAL Video';
   $('app').innerHTML = `<div class="chips">${cs.map((c,i)=>`<button class="chip${c===cat?' on':''}" data-i="${i}">${esc(c)}</button>`).join('')}</div>`+
    (l.length ? `<div class="grid">${l.map(card).join('')}</div>` : `<div class="empty"><h2>${vids.length?'Video tidak ditemukan':'Belum ada video'}</h2><p>${vids.length?'Coba kata kunci atau kategori lain.':'Video baru akan muncul di sini.'}</p></div>`);
   $('app').querySelectorAll('.chip').forEach(b => b.onclick = () => { cat = cs[+b.dataset.i]; render(); });
@@ -245,18 +340,39 @@ function watch(id){
   const v = vids.find(x=>x.id===id);
   if(!v){ $('app').innerHTML = '<div class="empty"><h2>Video tidak ada</h2><p>Mungkin sudah dihapus admin.</p></div>'; return }
   if(!admin && !sessionStorage.getItem('rv_'+id)){ try{sessionStorage.setItem('rv_'+id,'1')}catch(e){} setDoc(doc(db,'downloadClicks','vid_'+id), { day:'vid_'+id, clicks:increment(1), lastAt:serverTimestamp() }, { merge:true }).catch(()=>{}); }
+  const wsg = JSON.stringify([id, admin, vids.map(x=>[x.id,x.title,x.cat,x.desc,x.thumb,x.fid,x.t])]);
+  if(wsg === wSig && $('vmeta')){ $('vmeta').textContent = vtxt(v) + ago(v.t) + ' • ' + (v.cat||'Umum'); return; }
+  wSig = wsg; hSig = null;
   const rel = vids.filter(x=>x.id!==id).sort((a,b)=>(b.cat===v.cat)-(a.cat===v.cat)).slice(0,12);
   $('app').innerHTML = `<div class="watch"><div>
-  <div class="pwrap"><div class="pbar"><button onclick="location.hash=''" aria-label="Kembali">&#8249;</button><span>RHN CAPITAL Video</span></div><div class="player"><iframe src="https://drive.google.com/file/d/${esc(v.fid)}/preview" allow="autoplay;fullscreen" allowfullscreen title="${esc(v.title)}"></iframe><div class="blk"><img src="RHN LOGO.jpg" alt="" onerror="this.replaceWith('RHN')"></div></div></div>
-  <div class="pinfo"><h1>${esc(v.title)}</h1><div class="mu">${vtxt(v)}${ago(v.t)} • ${esc(v.cat||'Umum')}</div>
-  <div class="acts2"><button class="btn" id="sh">Bagikan</button>${admin?`<button class="btn" onclick="openVid('${id}')">Edit</button><button class="btn r" onclick="delVid('${id}')">Hapus</button>`:''}</div>
-  <div class="ch">${av()}<span>RHN CAPITAL</span></div>
-  ${v.desc?`<div class="desc clamp" onclick="this.classList.toggle('clamp')">${esc(v.desc).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener" style="color:var(--gold);text-decoration:underline">$1</a>')}</div>`:''}</div></div>
-  <aside class="pinfo"><div class="reld">${rel.map(r=>`<div class="rel" onclick="location.hash='v/${r.id}'">${thHtml(r)}<div><h3>${esc(r.title)}</h3><div class="mu">${esc(r.cat||'Umum')}<br>${vtxt(r)}${ago(r.t)}</div></div></div>`).join('')||'<p class="mu">Belum ada video lain.</p>'}</div><div class="relm">${rel.map(card).join('')}</div></aside></div>`;
+  <div class="pwrap"><div class="pbar"><button onclick="location.hash=''" aria-label="Kembali">${IC.back}</button><span>RHN CAPITAL Video</span></div><div class="player"><iframe src="https://drive.google.com/file/d/${esc(v.fid)}/preview" allow="autoplay;fullscreen" allowfullscreen title="${esc(v.title)}"></iframe><div class="blk"><img src="RHN LOGO.jpg" alt="" onerror="this.replaceWith('RHN')"></div></div></div>
+  <div class="pinfo"><h1>${esc(v.title)}</h1><div class="mu" id="vmeta">${vtxt(v)}${ago(v.t)} • ${esc(v.cat||'Umum')}</div>
+  <div class="acts2"><button class="btn pill" id="sh">${IC.share} Bagikan</button>${admin?`<button class="btn pill" onclick="openVid('${id}')">${IC.edit} Edit</button><button class="btn pill r" onclick="delVid('${id}')">${IC.del} Hapus</button>`:''}</div>
+  <div class="ch">${av()}<div class="cn"><b>RHN CAPITAL</b><div class="mu">${num(vids.length)} video</div></div></div>
+  ${v.desc?`<div class="desc clamp" onclick="this.classList.toggle('clamp')">${esc(v.desc).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener" style="color:var(--gold);text-decoration:underline">$1</a>')}</div>${v.desc.length>90||v.desc.includes('\n')?'<div class="dmore" onclick="this.previousElementSibling.click()">...selengkapnya</div>':''}`:''}</div></div>
+  <aside class="pinfo">${rel.length?'<div class="rh">Video lainnya</div>':''}<div class="reld">${rel.map(r=>`<div class="rel" onclick="location.hash='v/${r.id}'">${thHtml(r)}<div><h3>${esc(r.title)}</h3><div class="mu">${esc(r.cat||'Umum')}<br>${vtxt(r)}${ago(r.t)}</div></div></div>`).join('')||'<p class="mu">Belum ada video lain.</p>'}</div><div class="relm">${rel.map(card).join('')}</div></aside></div>`;
   $('sh').onclick = () => navigator.clipboard.writeText(location.href).then(()=>toast('Tautan disalin'),()=>toast('Salin tautan dari address bar'));
   document.title = v.title + ' - RHN CAPITAL'; scrollTo(0,0);
 }
+/* ===== feed ala TikTok ===== */
+const I = p => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const IC = {
+  share: I('<path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/>'),
+  edit: I('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'),
+  del: I('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/>'),
+  eye: I('<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>'),
+  search: I('<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>'),
+  up: I('<path d="M6 15l6-6 6 6"/>'), down: I('<path d="M6 9l6 6 6-6"/>'),
+  plus: I('<path d="M12 5v14M5 12h14"/>'),
+  back: I('<path d="M15 18l-6-6 6-6"/>'),
+  dash: I('<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>'),
+  out: I('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>')
+};
+window.shareVid = async id => { const v = vids.find(x=>x.id===id); const url = location.origin + location.pathname + '#v/' + id;
+  try { if (navigator.share) { await navigator.share({ title: v ? v.title : 'RHN CAPITAL Video', url }); return; } } catch(e) { return; }
+  navigator.clipboard.writeText(url).then(()=>toast('Tautan disalin'), ()=>toast('Salin tautan dari address bar')); };
 function dash(){
+  feedSig = null;
   document.title = 'Dasbor admin - RHN CAPITAL';
   const cats = {}; vids.forEach(v => { const c = v.cat || 'Umum'; cats[c] = (cats[c]||0)+1; });
   const cl = Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,6), mx = Math.max(1, ...cl.map(c=>c[1]));
