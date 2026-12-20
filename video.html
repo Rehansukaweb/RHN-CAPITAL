@@ -437,7 +437,7 @@ const SVG = {
 const fmtT = t => { t = Math.max(0, Math.floor(t || 0)); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), x = t % 60; return (h ? h + ':' + String(m).padStart(2,'0') : m) + ':' + String(x).padStart(2,'0'); };
 const driveSrc = fid => `https://drive.usercontent.google.com/download?id=${encodeURIComponent(fid)}&export=download&confirm=t`;
 /* ISI DI SINI: kunci API khusus Google Drive (lihat petunjuk). Kosongkan untuk memakai kunci Firebase. */
-const DRIVE_KEY = '';
+const DRIVE_KEY = 'AIzaSyDGCiPVe8N2T-mBJmrbS43mYMhmBXrrLxE';
 const FB_KEY = DRIVE_KEY || app.options.apiKey, FB_PID = app.options.projectId;
 const driveApi = fid => `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fid)}?alt=media&supportsAllDrives=true&key=${encodeURIComponent(FB_KEY)}`;
 const driveAlt = fid => `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fid)}&confirm=t`;
