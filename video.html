@@ -44,7 +44,8 @@ main{padding:16px;max-width:1500px;margin:auto}
 .card{cursor:pointer}
 .watch{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:24px}
 @media(max-width:960px){.watch{grid-template-columns:1fr}}
-.player{aspect-ratio:16/9;background:#000;border-radius:var(--r);overflow:hidden;border:1px solid var(--border)}
+.blk{position:absolute;top:0;right:0;width:84px;height:112px;z-index:2}
+.player{position:relative;aspect-ratio:16/9;background:#000;border-radius:var(--r);overflow:hidden;border:1px solid var(--border)}
 .player iframe{width:100%;height:100%;border:0}
 .watch h1{font-size:19px;font-weight:800;margin:14px 0 8px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
@@ -202,7 +203,7 @@ function watch(id){
   if(!v){ $('app').innerHTML = '<div class="empty"><h2>Video tidak ada</h2><p>Mungkin sudah dihapus admin.</p></div>'; return }
   if(!admin && !sessionStorage.getItem('rv_'+id)){ try{sessionStorage.setItem('rv_'+id,'1')}catch(e){} setDoc(doc(db,'downloadClicks','vid_'+id), { day:'vid_'+id, clicks:increment(1), lastAt:serverTimestamp() }, { merge:true }).catch(()=>{}); }
   const rel = vids.filter(x=>x.id!==id).sort((a,b)=>(b.cat===v.cat)-(a.cat===v.cat)).slice(0,12);
-  $('app').innerHTML = `<div class="watch"><div><div class="player"><iframe src="https://drive.google.com/file/d/${esc(v.fid)}/preview" allow="autoplay;fullscreen" allowfullscreen title="${esc(v.title)}"></iframe></div>
+  $('app').innerHTML = `<div class="watch"><div><div class="player"><iframe src="https://drive.google.com/file/d/${esc(v.fid)}/preview" allow="autoplay;fullscreen" allowfullscreen title="${esc(v.title)}"></iframe><div class="blk"></div></div>
   <h1>${esc(v.title)}</h1><div class="row"><span class="mu">${vtxt(v)}${ago(v.t)} • ${esc(v.cat||'Umum')}</span>
   <span class="row"><button class="btn" id="sh">Bagikan</button>${admin?`<button class="btn" onclick="openVid('${id}')">Edit</button><button class="btn r" onclick="delVid('${id}')">Hapus</button>`:''}</span></div>
   ${v.desc?`<div class="desc">${esc(v.desc).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener" style="color:var(--gold);text-decoration:underline">$1</a>')}</div>`:''}</div>
