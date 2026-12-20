@@ -234,6 +234,15 @@ dialog .acts{margin-top:18px}
   .vtime{margin-left:4px;font-size:12px}
 }
 @media(max-width:360px){#pb10{display:none}}
+
+/* ===== YouTube / error ===== */
+.vyt,.vyt iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
+.vposter{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;transition:opacity .2s}
+.vposter.hide{opacity:0;pointer-events:none}
+.vtap{position:absolute;inset:0;z-index:2;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.vp .blk{z-index:3}.vspin{z-index:3}
+.verr{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#ddd;font-size:13px;line-height:1.7;padding:16px}
+.verr a{color:var(--gold);font-weight:700;text-decoration:underline}
 </style>
 </head>
 <body>
@@ -265,7 +274,7 @@ dialog .acts{margin-top:18px}
 
 <dialog id="dVid">
   <h2 id="vt">Tambah video</h2>
-  <label for="vurl">Tautan Google Drive</label><input id="vurl" placeholder="https://drive.google.com/file/d/.../view">
+  <label for="vurl">Tautan video (YouTube, Google Drive, atau link langsung .mp4)</label><input id="vurl" placeholder="https://youtu.be/... atau https://drive.google.com/file/d/... atau https://.../video.mp4">
   <label for="vtitle">Judul</label><input id="vtitle">
   <label for="vcat">Kategori</label><input id="vcat" list="cats" placeholder="Contoh: Edukasi"><datalist id="cats"></datalist>
   <label for="vdesc">Deskripsi</label><textarea id="vdesc"></textarea>
@@ -291,8 +300,14 @@ const store = { get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){r
 
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),2400)}
 function driveId(u){u=(u||'').trim();const m=u.match(/\/d\/([\w-]{10,})/)||u.match(/[?&]id=([\w-]{10,})/)||u.match(/^([\w-]{20,})$/);return m?m[1]:null}
-const thSrc = v => [v.thumb, `https://lh3.googleusercontent.com/d/${v.fid}=w640`, `https://drive.google.com/thumbnail?id=${v.fid}&sz=w640`].filter(Boolean);
-const thHtml = v => { const l = thSrc(v); return `<div class="th"><img src="${esc(l[0])}" data-s="${esc(l.join('|'))}" data-i="0" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="thErr(this)"></div>`; };
+function ytId(u){const m=(u||'').trim().match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/))([\w-]{11})/);return m?m[1]:null}
+function parseSrc(u){u=(u||'').trim();if(!u)return null;const y=ytId(u);if(y)return{yt:y,fid:'',src:''};
+  if(/drive\.google\.com|docs\.google\.com/.test(u)||/^[\w-]{20,}$/.test(u)){const d=driveId(u);return d?{fid:d,yt:'',src:''}:null}
+  if(/^https?:\/\/\S+$/i.test(u))return{src:u,fid:'',yt:''};return null}
+const thSrc = v => v.yt ? [v.thumb, `https://i.ytimg.com/vi/${v.yt}/maxresdefault.jpg`, `https://i.ytimg.com/vi/${v.yt}/mqdefault.jpg`].filter(Boolean)
+  : v.src ? [v.thumb].filter(Boolean)
+  : [v.thumb, `https://lh3.googleusercontent.com/d/${v.fid}=w640`, `https://drive.google.com/thumbnail?id=${v.fid}&sz=w640`].filter(Boolean);
+const thHtml = v => { const l = thSrc(v); if(!l.length) return '<div class="th ph"></div>'; return `<div class="th"><img src="${esc(l[0])}" data-s="${esc(l.join('|'))}" data-i="0" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="thErr(this)"></div>`; };
 window.thErr = im => { const l = im.dataset.s.split('|'), i = +im.dataset.i + 1; if (i < l.length) { im.dataset.i = i; im.src = l[i]; } else { const p = im.parentNode; im.remove(); p.classList.add('ph'); } };
 function ago(ts){if(!ts)return 'baru saja';const s=(Date.now()-ts)/1000,u=[[31536000,'tahun'],[2592000,'bulan'],[604800,'minggu'],[86400,'hari'],[3600,'jam'],[60,'menit']];for(const[n,l]of u)if(s>=n)return Math.floor(s/n)+' '+l+' lalu';return 'baru saja'}
 const fdate = ts => ts ? new Date(ts).toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'}) : '-';
@@ -334,12 +349,12 @@ $('lg').onclick = async () => { $('lerr').textContent=''; try { await signInWith
 
 /* CRUD admin */
 window.openVid = id => { if(!admin) return; editId = id||null; const v = vids.find(x=>x.id===id)||{}; $('vt').textContent = id?'Edit video':'Tambah video';
-  $('vurl').value = v.fid?`https://drive.google.com/file/d/${v.fid}/view`:''; $('vtitle').value=v.title||''; $('vcat').value=v.cat||''; $('vdesc').value=v.desc||''; $('vth').value=v.thumb||''; $('verr').textContent='';
+  $('vurl').value = v.yt?`https://youtu.be/${v.yt}`:v.src?v.src:v.fid?`https://drive.google.com/file/d/${v.fid}/view`:''; $('vtitle').value=v.title||''; $('vcat').value=v.cat||''; $('vdesc').value=v.desc||''; $('vth').value=v.thumb||''; $('verr').textContent='';
   $('cats').innerHTML=[...new Set(vids.map(x=>x.cat).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join(''); $('dVid').showModal(); };
 $('vx').onclick = () => $('dVid').close();
-$('vs').onclick = async () => { const fid = driveId($('vurl').value); if(!fid){$('verr').textContent='Tautan Drive tidak dikenali. Salin dari Bagikan > Salin link.';return}
+$('vs').onclick = async () => { const ps = parseSrc($('vurl').value); if(!ps){$('verr').textContent='Tautan tidak dikenali. Tempel link YouTube, Google Drive, atau link langsung .mp4.';return}
   if(!$('vtitle').value.trim()){$('verr').textContent='Judul wajib diisi.';return}
-  const o = {fid, title:$('vtitle').value.trim(), cat:$('vcat').value.trim(), desc:$('vdesc').value.trim(), thumb:$('vth').value.trim()};
+  const o = {...ps, title:$('vtitle').value.trim(), cat:$('vcat').value.trim(), desc:$('vdesc').value.trim(), thumb:$('vth').value.trim()};
   $('vs').disabled = true;
   try { const items = editId ? vids.map(x => x.id===editId ? {...x, ...o} : x) : [{id:Date.now().toString(36), t:Date.now(), ...o}, ...vids];
     await save(items); $('dVid').close(); toast(editId?'Video diperbarui':'Video ditambahkan'); }
@@ -372,7 +387,7 @@ let hSig = null, wSig = null;
 function home(){
   const cs = ['Semua', ...new Set(vids.map(v=>v.cat).filter(Boolean))];
   const l = vids.filter(v => (cat==='Semua'||v.cat===cat) && (!q || (v.title+' '+(v.desc||'')+' '+(v.cat||'')).toLowerCase().includes(q.toLowerCase())));
-  const sig = JSON.stringify([l.map(v=>[v.id,v.title,v.cat,v.thumb,v.fid,v.t]), cs, cat, q, viewsOk ? l.map(v=>counts[v.id]||0) : 0]);
+  const sig = JSON.stringify([l.map(v=>[v.id,v.title,v.cat,v.thumb,v.fid,v.yt,v.src,v.t]), cs, cat, q, viewsOk ? l.map(v=>counts[v.id]||0) : 0]);
   if(sig === hSig && $('app').querySelector('.grid,.empty')) return;
   hSig = sig; wSig = null; document.title = 'RHN CAPITAL Video';
   $('app').innerHTML = `<div class="chips">${cs.map((c,i)=>`<button class="chip${c===cat?' on':''}" data-i="${i}">${esc(c)}</button>`).join('')}</div>`+
@@ -385,9 +400,8 @@ let plRO = null;
 function fitPlayer(){
   const pl = $('player'); if(!pl) return; const f = pl.querySelector('iframe'); if(!f) return;
   const w = pl.clientWidth; if(!w) return;
-  /* cadangan (iframe Drive): diperlebar lalu diskalakan ~0.75 agar tombol Drive lebih kecil & tidak terpotong */
-  const bw = Math.max(Math.round(w / 0.75), 640);
-  const bh = Math.max(Math.round(bw * 9 / 16), 360), sc = w / bw;
+  /* cadangan (iframe Drive): diperlebar sedikit lalu diskalakan agar tombol Drive tidak terpotong */
+  const bw = Math.max(Math.round(w / 0.85), 420), bh = Math.max(Math.round(bw * 9 / 16), 360), sc = w / bw;
   pl.style.aspectRatio = 'auto'; pl.style.height = Math.round(bh * sc) + 'px';
   f.style.width = bw + 'px'; f.style.height = bh + 'px'; f.style.transform = 'scale(' + sc + ')';
 }
@@ -414,8 +428,14 @@ const SVG = {
 };
 const fmtT = t => { t = Math.max(0, Math.floor(t || 0)); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), x = t % 60; return (h ? h + ':' + String(m).padStart(2,'0') : m) + ':' + String(x).padStart(2,'0'); };
 const driveSrc = fid => `https://drive.usercontent.google.com/download?id=${encodeURIComponent(fid)}&export=download&confirm=t`;
+const driveAlt = fid => `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fid)}&confirm=t`;
 function playerHtml(v){
-  return `<div class="vbox" id="pbox"><video id="pv" playsinline webkit-playsinline preload="metadata" poster="${esc(thSrc(v)[0])}" src="${esc(driveSrc(v.fid))}"></video><div class="vspin" id="pspin"></div><div class="blk"><img src="RHN LOGO.jpg" alt="" onerror="this.replaceWith('RHN')"></div></div>
+  const yt = !!v.yt;
+  const poster = yt ? `https://i.ytimg.com/vi/${v.yt}/maxresdefault.jpg` : (thSrc(v)[0] || '');
+  const media = yt
+    ? `<div class="vyt"><div id="pyt"></div></div><img class="vposter" id="pposter" src="${esc(poster)}" alt="" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='https://i.ytimg.com/vi/${esc(v.yt)}/mqdefault.jpg'"><div class="vtap" id="ptap"></div>`
+    : `<video id="pv" playsinline webkit-playsinline preload="metadata"${poster ? ` poster="${esc(poster)}"` : ''}></video>`;
+  return `<div class="vbox" id="pbox">${media}<div class="vspin" id="pspin"></div><div class="blk"><img src="RHN LOGO.jpg" alt="" onerror="this.replaceWith('RHN')"></div></div>
   <div class="vctl"><input type="range" class="vseek" id="pseek" min="0" max="1000" value="0" step="1" aria-label="Geser posisi video">
    <div class="vrow"><button class="vb vplay" id="pplay" aria-label="Putar">${SVG.play}</button><button class="vb" id="pb10" aria-label="Mundur 10 detik">${SVG.back}</button><button class="vb" id="pf10" aria-label="Maju 10 detik">${SVG.fwd}</button><span class="vtime" id="ptime">0:00 / 0:00</span><span class="sp"></span><button class="vb vtxt" id="pspd" aria-label="Kecepatan">1x</button><button class="vb" id="pmute" aria-label="Suara">${SVG.vol}</button><button class="vb" id="pfs" aria-label="Layar penuh">${SVG.fs}</button></div></div>`;
 }
@@ -426,49 +446,95 @@ function playerFallback(v){
   pl.innerHTML = `<iframe src="https://drive.google.com/file/d/${esc(v.fid)}/preview" allow="autoplay;fullscreen" allowfullscreen title="${esc(v.title)}"></iframe><div class="blk"><img src="RHN LOGO.jpg" alt="" onerror="this.replaceWith('RHN')"></div>`;
   fitPlayer();
 }
+let ytApiP = null;
+function loadYT(){
+  if(window.YT && YT.Player) return Promise.resolve();
+  if(ytApiP) return ytApiP;
+  ytApiP = new Promise((res, rej) => {
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { try{ prev && prev(); }catch(e){} res(); };
+    const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api'; sc.onerror = () => { ytApiP = null; rej(); };
+    document.head.append(sc); setTimeout(() => { if(!(window.YT && YT.Player)){ ytApiP = null; rej(); } }, 12000);
+  });
+  return ytApiP;
+}
 function initPlayer(v){
-  const pl = $('player'), vd = $('pv'); if(!pl || !vd) return;
-  const q = id => $(id), seek = q('pseek');
-  let drag = false, ok = false;
-  const t0 = setTimeout(() => { if(!ok) playerFallback(v); }, 9000);
-  const fail = () => { clearTimeout(t0); playerFallback(v); };
-  vd.addEventListener('error', fail);
-  vd.addEventListener('loadedmetadata', () => { ok = true; clearTimeout(t0); upd(); });
-  const upd = () => {
-    const d = vd.duration || 0, c = vd.currentTime || 0;
-    q('ptime').textContent = fmtT(c) + ' / ' + fmtT(d);
-    if(!drag){ seek.value = d ? Math.round(c / d * 1000) : 0; }
-    seek.style.setProperty('--p', (seek.value / 10) + '%');
-  };
-  const toggle = () => { vd.paused ? vd.play().catch(()=>{}) : vd.pause(); };
-  vd.addEventListener('timeupdate', upd);
-  vd.addEventListener('durationchange', upd);
-  vd.addEventListener('play', () => { q('pplay').innerHTML = SVG.pause; q('pplay').setAttribute('aria-label','Jeda'); });
-  vd.addEventListener('pause', () => { q('pplay').innerHTML = SVG.play; q('pplay').setAttribute('aria-label','Putar'); });
-  vd.addEventListener('waiting', () => q('pspin').classList.add('on'));
-  ['playing','canplay','pause','seeked'].forEach(e => vd.addEventListener(e, () => q('pspin').classList.remove('on')));
-  vd.addEventListener('click', toggle);
-  q('pplay').onclick = toggle;
-  q('pb10').onclick = () => { vd.currentTime = Math.max(0, vd.currentTime - 10); };
-  q('pf10').onclick = () => { vd.currentTime = Math.min(vd.duration || 1e9, vd.currentTime + 10); };
+  const pl = $('player'); if(!pl) return;
+  const g = id => $(id), seek = g('pseek');
+  let A = null, playing = false, drag = false;
+  const alive = () => document.body.contains(pl);
+  const upd = () => { if(!A) return; const d = A.dur(), c = A.time(); g('ptime').textContent = fmtT(c) + ' / ' + fmtT(d); if(!drag) seek.value = d ? Math.round(c / d * 1000) : 0; seek.style.setProperty('--p', (seek.value / 10) + '%'); };
+  const setPlaying = p => { playing = p; g('pplay').innerHTML = p ? SVG.pause : SVG.play; g('pplay').setAttribute('aria-label', p ? 'Jeda' : 'Putar'); };
+  const spin = on => g('pspin') && g('pspin').classList.toggle('on', !!on);
+  const toggle = () => { if(!A) return; playing ? A.pause() : A.play(); };
+  const openUrl = v.src || (v.yt ? 'https://youtu.be/' + v.yt : 'https://drive.google.com/file/d/' + v.fid + '/view');
+  const showErr = () => { const bx = g('pbox'); if(bx) bx.innerHTML = `<div class="verr">Video tidak bisa diputar di sini.<br><a href="${esc(openUrl)}" target="_blank" rel="noopener">Buka di tab baru</a></div>`; };
+
+  g('pplay').onclick = toggle;
+  g('pb10').onclick = () => { if(A) A.seek(Math.max(0, A.time() - 10)); };
+  g('pf10').onclick = () => { if(A) A.seek(Math.min(A.dur() || 1e9, A.time() + 10)); };
   const sp = [1, 1.25, 1.5, 2, 0.75]; let si = 0;
-  q('pspd').onclick = () => { si = (si + 1) % sp.length; vd.playbackRate = sp[si]; q('pspd').textContent = sp[si] + 'x'; };
-  q('pmute').onclick = () => { vd.muted = !vd.muted; q('pmute').innerHTML = vd.muted ? SVG.mute : SVG.vol; };
-  q('pfs').onclick = () => {
+  g('pspd').onclick = () => { if(!A) return; si = (si + 1) % sp.length; A.rate(sp[si]); g('pspd').textContent = sp[si] + 'x'; };
+  g('pmute').onclick = () => { if(!A) return; A.mute(!A.muted()); g('pmute').innerHTML = A.muted() ? SVG.mute : SVG.vol; };
+  g('pfs').onclick = () => {
     const el = document.fullscreenElement || document.webkitFullscreenElement;
     if(el){ (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
-    const rq = pl.requestFullscreen || pl.webkitRequestFullscreen;
-    if(rq) rq.call(pl); else if(vd.webkitEnterFullscreen) vd.webkitEnterFullscreen();
+    const rq = pl.requestFullscreen || pl.webkitRequestFullscreen; const vd = g('pv');
+    if(rq) rq.call(pl); else if(vd && vd.webkitEnterFullscreen) vd.webkitEnterFullscreen();
   };
-  seek.addEventListener('input', () => { drag = true; const d = vd.duration || 0; if(d) vd.currentTime = seek.value / 1000 * d; upd(); });
+  seek.addEventListener('input', () => { drag = true; if(A){ const d = A.dur(); if(d) A.seek(seek.value / 1000 * d); } upd(); });
   const end = () => { drag = false; };
   seek.addEventListener('change', end); seek.addEventListener('pointerup', end); seek.addEventListener('touchend', end);
+
+  if(v.yt){
+    /* ===== YouTube: tampilan bawaan YouTube disembunyikan, semua kontrol memakai bar di bawah ===== */
+    g('ptap').onclick = toggle;
+    loadYT().then(() => {
+      if(!alive()) return;
+      let yp = null; const poster = g('pposter');
+      yp = new YT.Player('pyt', { videoId: v.yt, playerVars: { controls: 0, playsinline: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0, cc_load_policy: 0 }, events: {
+        onReady: () => {
+          A = { play: () => yp.playVideo(), pause: () => yp.pauseVideo(), time: () => yp.getCurrentTime() || 0, dur: () => yp.getDuration() || 0,
+                seek: t => yp.seekTo(t, true), rate: r => yp.setPlaybackRate(r), mute: m => m ? yp.mute() : yp.unMute(), muted: () => yp.isMuted() };
+          upd();
+          const iv = setInterval(() => { if(!alive()){ clearInterval(iv); try{ yp.destroy(); }catch(e){} return; } upd(); }, 250);
+        },
+        onStateChange: e => {
+          const st = e.data;
+          if(st === 1){ setPlaying(true); spin(false); if(poster) poster.classList.add('hide'); }
+          else if(st === 3){ spin(true); }
+          else if(st === 0){ setPlaying(false); spin(false); try{ yp.seekTo(0, true); yp.pauseVideo(); }catch(e){} }
+          else { setPlaying(false); spin(false); }
+        },
+        onError: showErr
+      }});
+    }).catch(showErr);
+    return;
+  }
+
+  /* ===== video langsung (.mp4 / Drive) ===== */
+  const vd = g('pv'); if(!vd) return;
+  A = { play: () => vd.play().catch(() => {}), pause: () => vd.pause(), time: () => vd.currentTime || 0, dur: () => vd.duration || 0,
+        seek: t => { vd.currentTime = t; }, rate: r => { vd.playbackRate = r; }, mute: m => { vd.muted = m; }, muted: () => vd.muted };
+  const cands = v.src ? [v.src] : [driveSrc(v.fid), driveAlt(v.fid)];
+  let ci = 0, ok = false, timer = null;
+  const arm = () => { clearTimeout(timer); timer = setTimeout(() => { if(!ok) next(); }, 12000); };
+  const next = () => { clearTimeout(timer); ci++; if(ci < cands.length){ vd.src = cands[ci]; vd.load(); arm(); } else if(v.src){ showErr(); } else { playerFallback(v); } };
+  vd.addEventListener('error', () => { if(!ok) next(); else spin(false); });
+  vd.addEventListener('loadedmetadata', () => { ok = true; clearTimeout(timer); upd(); });
+  vd.addEventListener('progress', () => { if(!ok) arm(); });
+  vd.addEventListener('timeupdate', upd); vd.addEventListener('durationchange', upd);
+  vd.addEventListener('play', () => setPlaying(true)); vd.addEventListener('pause', () => setPlaying(false)); vd.addEventListener('ended', () => setPlaying(false));
+  vd.addEventListener('waiting', () => spin(true));
+  ['playing', 'canplay', 'pause', 'seeked'].forEach(e => vd.addEventListener(e, () => spin(false)));
+  vd.addEventListener('click', toggle);
+  vd.src = cands[0]; arm();
 }
 function watch(id){
   const v = vids.find(x=>x.id===id);
   if(!v){ $('app').innerHTML = '<div class="empty"><h2>Video tidak ada</h2><p>Mungkin sudah dihapus admin.</p></div>'; return }
   if(!admin && !sessionStorage.getItem('rv_'+id)){ try{sessionStorage.setItem('rv_'+id,'1')}catch(e){} setDoc(doc(db,'downloadClicks','vid_'+id), { day:'vid_'+id, clicks:increment(1), lastAt:serverTimestamp() }, { merge:true }).catch(()=>{}); }
-  const wsg = JSON.stringify([id, admin, vids.map(x=>[x.id,x.title,x.cat,x.desc,x.thumb,x.fid,x.t])]);
+  const wsg = JSON.stringify([id, admin, vids.map(x=>[x.id,x.title,x.cat,x.desc,x.thumb,x.fid,x.yt,x.src,x.t])]);
   if(wsg === wSig && $('vmeta')){ $('vmeta').textContent = vtxt(v) + ago(v.t) + ' • ' + (v.cat||'Umum'); return; }
   wSig = wsg; hSig = null;
   const rel = vids.filter(x=>x.id!==id).sort((a,b)=>(b.cat===v.cat)-(a.cat===v.cat)).slice(0,12);
