@@ -243,6 +243,12 @@ dialog .acts{margin-top:18px}
 .vp .blk{z-index:3}.vspin{z-index:3}
 .verr{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#ddd;font-size:13px;line-height:1.7;padding:16px}
 .verr a{color:var(--gold);font-weight:700;text-decoration:underline}
+
+.verr.ov{background:rgba(0,0,0,.9);z-index:4;gap:6px;align-content:center}
+.verr .vem{font-weight:600;color:#fff}.verr .vfx{margin:2px 0 4px}
+.verr .veb{display:flex;gap:8px;justify-content:center;margin-top:6px}
+.verr .veb button{height:34px;padding:0 14px;border-radius:17px;border:0;font:700 13px system-ui,sans-serif;cursor:pointer;background:#ffffff26;color:#fff}
+.verr .veb button#pretry{background:var(--gold);color:#111}
 </style>
 </head>
 <body>
@@ -428,6 +434,8 @@ const SVG = {
 };
 const fmtT = t => { t = Math.max(0, Math.floor(t || 0)); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), x = t % 60; return (h ? h + ':' + String(m).padStart(2,'0') : m) + ':' + String(x).padStart(2,'0'); };
 const driveSrc = fid => `https://drive.usercontent.google.com/download?id=${encodeURIComponent(fid)}&export=download&confirm=t`;
+const FB_KEY = app.options.apiKey, FB_PID = app.options.projectId;
+const driveApi = fid => `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fid)}?alt=media&supportsAllDrives=true&key=${encodeURIComponent(FB_KEY)}`;
 const driveAlt = fid => `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fid)}&confirm=t`;
 function playerHtml(v){
   const yt = !!v.yt;
@@ -482,7 +490,7 @@ function initPlayer(v){
     const rq = pl.requestFullscreen || pl.webkitRequestFullscreen; const vd = g('pv');
     if(rq) rq.call(pl); else if(vd && vd.webkitEnterFullscreen) vd.webkitEnterFullscreen();
   };
-  seek.addEventListener('input', () => { drag = true; if(A){ const d = A.dur(); if(d) A.seek(seek.value / 1000 * d); } upd(); });
+  seek.addEventListener('input', () => { drag = true; const d = A ? A.dur() : 0; if(d) A.seek(seek.value / 1000 * d); else seek.value = 0; upd(); });
   const end = () => { drag = false; };
   seek.addEventListener('change', end); seek.addEventListener('pointerup', end); seek.addEventListener('touchend', end);
 
@@ -516,15 +524,38 @@ function initPlayer(v){
   const vd = g('pv'); if(!vd) return;
   A = { play: () => vd.play().catch(() => {}), pause: () => vd.pause(), time: () => vd.currentTime || 0, dur: () => vd.duration || 0,
         seek: t => { vd.currentTime = t; }, rate: r => { vd.playbackRate = r; }, mute: m => { vd.muted = m; }, muted: () => vd.muted };
-  const cands = v.src ? [v.src] : [driveSrc(v.fid), driveAlt(v.fid)];
+  const cands = v.src ? [v.src] : [driveApi(v.fid), driveSrc(v.fid), driveAlt(v.fid)];
   let ci = 0, ok = false, timer = null;
-  const arm = () => { clearTimeout(timer); timer = setTimeout(() => { if(!ok) next(); }, 12000); };
-  const next = () => { clearTimeout(timer); ci++; if(ci < cands.length){ vd.src = cands[ci]; vd.load(); arm(); } else if(v.src){ showErr(); } else { playerFallback(v); } };
+  const driveFail = async () => {
+    spin(false); let msg = 'Video belum bisa diputar langsung dari Drive.', fix = '';
+    const lnk = (h, t) => `<a href="${h}" target="_blank" rel="noopener">${t}</a>`;
+    try{
+      const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(v.fid)}?fields=id,mimeType,size&supportsAllDrives=true&key=${encodeURIComponent(FB_KEY)}`);
+      if(r.ok){ msg = 'Drive menolak pemutaran (kuota unduh file habis, atau format video tidak didukung HP).'; }
+      else {
+        const j = await r.json().catch(() => ({})), e = j.error || {};
+        const why = JSON.stringify(e);
+        if(/SERVICE_DISABLED|accessNotConfigured/i.test(why)){ msg = 'Google Drive API belum diaktifkan di proyek Firebase.'; fix = lnk(`https://console.cloud.google.com/apis/library/drive.googleapis.com?project=${FB_PID}`, 'Aktifkan Drive API (klik Enable)'); }
+        else if(/API_KEY_SERVICE_BLOCKED/i.test(why)){ msg = 'Kunci API dibatasi dan belum mengizinkan Drive API.'; fix = lnk(`https://console.cloud.google.com/apis/credentials?project=${FB_PID}`, 'Buka Credentials, tambahkan Google Drive API'); }
+        else if(/REFERRER_BLOCKED|HTTP_REFERRER/i.test(why)){ msg = 'Kunci API menolak domain situs ini.'; fix = lnk(`https://console.cloud.google.com/apis/credentials?project=${FB_PID}`, 'Buka Credentials, izinkan domain situs'); }
+        else if(r.status === 404 || /notFound/i.test(why)){ msg = 'File tidak ditemukan. Pastikan Drive dibagikan: Siapa saja yang memiliki link.'; }
+        else if(r.status === 403 || r.status === 401){ msg = 'Drive menolak akses file. Pastikan dibagikan: Siapa saja yang memiliki link.'; }
+        else msg = 'Drive menolak: ' + (e.message || r.status);
+      }
+    }catch(err){ msg = 'Tidak ada koneksi ke Google Drive.'; }
+    const bx = g('pbox'); if(!bx) return;
+    const old = bx.querySelector('.verr'); if(old) old.remove();
+    bx.insertAdjacentHTML('beforeend', `<div class="verr ov"><div class="vem">${msg}</div>${fix ? `<div class="vfx">${fix}</div>` : ''}<div class="veb"><button id="pretry">Coba lagi</button><button id="pdrv">Pemutar Drive</button></div></div>`);
+    g('pretry').onclick = () => { const o = bx.querySelector('.verr'); if(o) o.remove(); ok = false; ci = 0; vd.src = cands[0]; vd.load(); spin(true); arm(); };
+    g('pdrv').onclick = () => playerFallback(v);
+  };
+  const arm = () => { clearTimeout(timer); timer = setTimeout(() => { if(!ok) next(); }, 15000); };
+  const next = () => { clearTimeout(timer); ci++; if(ci < cands.length){ vd.src = cands[ci]; vd.load(); arm(); } else if(v.src){ showErr(); } else { driveFail(); } };
   vd.addEventListener('error', () => { if(!ok) next(); else spin(false); });
   vd.addEventListener('loadedmetadata', () => { ok = true; clearTimeout(timer); upd(); });
   vd.addEventListener('progress', () => { if(!ok) arm(); });
   vd.addEventListener('timeupdate', upd); vd.addEventListener('durationchange', upd);
-  vd.addEventListener('play', () => setPlaying(true)); vd.addEventListener('pause', () => setPlaying(false)); vd.addEventListener('ended', () => setPlaying(false));
+  vd.addEventListener('play', () => { setPlaying(true); if(!ok){ spin(true); arm(); } }); vd.addEventListener('pause', () => setPlaying(false)); vd.addEventListener('ended', () => setPlaying(false));
   vd.addEventListener('waiting', () => spin(true));
   ['playing', 'canplay', 'pause', 'seeked'].forEach(e => vd.addEventListener(e, () => spin(false)));
   vd.addEventListener('click', toggle);
