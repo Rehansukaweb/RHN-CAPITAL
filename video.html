@@ -49,6 +49,8 @@ main{padding:16px;max-width:1500px;margin:auto}
 .blk{position:absolute;top:14px;right:20px;width:70px;height:70px;z-index:2;border-radius:16px;background:#050b1a;border:1px solid var(--gold2);display:grid;place-items:center;overflow:hidden;color:var(--gold);font-weight:800;font-size:13px}
 .blk img{width:100%;height:100%;object-fit:cover;display:block}
 .relm{display:none}
+.gate{text-align:center;padding:60px 16px;max-width:380px;margin:auto}.gate .logo-img{width:84px;height:84px;margin:0 auto 16px;border-radius:22px}.gate h2{font-size:20px;font-weight:800;margin-bottom:6px}.gate p{margin-bottom:18px}
+body[data-v=gate] .search,body[data-v=gate] #sbtn{display:none}
 .player video{width:100%;height:100%;display:block;background:#000;object-fit:contain}
 .player{position:relative;aspect-ratio:16/9;background:#000;border-radius:var(--r);overflow:hidden;border:1px solid var(--border)}
 .player iframe{width:100%;height:100%;border:0}
@@ -168,6 +170,7 @@ document.documentElement.dataset.t = store.get('rhnv_theme') || 'dark';
 $('tbtn').onclick = () => { const n = document.documentElement.dataset.t==='light'?'dark':'light'; document.documentElement.dataset.t=n; store.set('rhnv_theme',n); };
 
 /* data realtime: seluruh daftar video disimpan di satu dokumen appConfig/videoList */
+let authReady = false, user = null, gateShown = false;
 let counts = {}, viewsOk = false, unsub2 = null;
 const vtxt = v => viewsOk ? num(counts[v.id]) + ' x ditonton • ' : '';
 function listenCounts(){
@@ -183,11 +186,13 @@ function listen(){
   unsub = onSnapshot(ref, s => { const a = s.exists() && Array.isArray(s.data().items) ? s.data().items : []; vids = [...a].sort((x,y)=>(y.t||0)-(x.t||0)); ready = true; loadErr = ''; render(); },
     e => { ready = true; loadErr = e.code === 'permission-denied' ? 'Data video diblokir oleh aturan Firestore untuk pengunjung ini. Coba muat ulang atau masuk dulu.' : 'Gagal memuat video. Periksa koneksi internet.'; render(); });
 }
-listen(); listenCounts();
-
 /* auth */
-onAuthStateChanged(auth, u => { if(loadErr) listen(); listenCounts(); admin = !!u && (u.email||'').toLowerCase() === ADMIN_EMAIL; $('lbtn').textContent = u ? 'Keluar' : 'Masuk'; $('lbtn').className = 'btn' + (u ? '' : ' g'); if(!admin && location.hash==='#dasbor') location.hash=''; render(); });
-$('lbtn').onclick = async () => { if (auth.currentUser) { await signOut(auth); toast('Berhasil keluar'); } else { $('em').value=$('pw').value=''; $('lerr').textContent=''; $('dLogin').showModal(); $('em').focus(); } };
+onAuthStateChanged(auth, u => { user = u; authReady = true; admin = !!u && (u.email||'').toLowerCase() === ADMIN_EMAIL; $('lbtn').textContent = u ? 'Keluar' : 'Masuk'; $('lbtn').className = 'btn' + (u ? '' : ' g');
+  if(u){ listen(); listenCounts(); } else { if(unsub){unsub();unsub=null} if(unsub2){unsub2();unsub2=null} vids=[]; counts={}; ready=false; viewsOk=false; loadErr=''; }
+  if(!admin && location.hash==='#dasbor') location.hash='';
+  render(); if(!u && !gateShown){ gateShown = true; openLogin(); } });
+const openLogin = () => { if($('dLogin').open) return; $('em').value=$('pw').value=''; $('lerr').textContent=''; $('dLogin').showModal(); $('em').focus(); };
+$('lbtn').onclick = async () => { if (auth.currentUser) { await signOut(auth); toast('Berhasil keluar'); } else openLogin(); };
 $('lx').onclick = () => $('dLogin').close();
 const authErr = e => ({'auth/invalid-credential':'Email atau kata sandi salah.','auth/wrong-password':'Email atau kata sandi salah.','auth/user-not-found':'Akun tidak ditemukan.','auth/too-many-requests':'Terlalu banyak percobaan. Coba lagi nanti.','auth/popup-closed-by-user':'Jendela Google ditutup.','auth/network-request-failed':'Tidak ada koneksi internet.','auth/unauthorized-domain':'Domain ini belum diizinkan di Firebase Authentication.'}[e.code] || 'Gagal masuk. Coba lagi.');
 async function afterLogin(){ const adm = (auth.currentUser.email||'').toLowerCase() === ADMIN_EMAIL; $('dLogin').close(); toast(adm ? 'Selamat datang, admin' : 'Login berhasil'); if(adm) location.hash='dasbor'; }
@@ -220,8 +225,11 @@ function card(v){return `<div class="card" onclick="location.hash='v/${v.id}'">$
 function render(){
   const h = location.hash.slice(1), m = h.match(/^v\/(.+)$/);
   document.body.dataset.v = m ? 'watch' : (h==='dasbor' && admin ? 'dash' : 'home');
+  if(!authReady){ document.body.dataset.v='gate'; $('nav').innerHTML=''; $('app').innerHTML='<div class="empty">Memuat...</div>'; return }
+  if(!user){ document.body.dataset.v='gate'; $('nav').innerHTML=''; document.title='RHN CAPITAL Video';
+    $('app').innerHTML='<div class="gate"><div class="logo-img"><img src="RHN LOGO.jpg" alt="" onerror="this.replaceWith(\'RHN\')"></div><h2>Masuk untuk menonton</h2><p class="mu">Login dulu supaya video RHN CAPITAL bisa diputar.</p><button class="btn g" id="gl">Masuk</button></div>'; $('gl').onclick=openLogin; return }
   $('nav').innerHTML = admin ? `<button class="btn${h==='dasbor'?'':' on'}" onclick="location.hash=''">Beranda</button><button class="btn${h==='dasbor'?' on':''}" onclick="location.hash='dasbor'">Dasbor admin</button>` : '';
-  if(!ready){ return }
+  if(!ready){ $('app').innerHTML='<div class="empty">Memuat video...</div>'; return }
   if(loadErr){ $('app').innerHTML = `<div class="empty"><h2>Video belum bisa dimuat</h2><p>${esc(loadErr)}</p></div>`; return }
   if(h==='dasbor' && admin) return dash();
   m ? watch(m[1]) : home();
