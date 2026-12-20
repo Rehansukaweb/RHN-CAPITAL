@@ -436,7 +436,9 @@ const SVG = {
 };
 const fmtT = t => { t = Math.max(0, Math.floor(t || 0)); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), x = t % 60; return (h ? h + ':' + String(m).padStart(2,'0') : m) + ':' + String(x).padStart(2,'0'); };
 const driveSrc = fid => `https://drive.usercontent.google.com/download?id=${encodeURIComponent(fid)}&export=download&confirm=t`;
-const FB_KEY = app.options.apiKey, FB_PID = app.options.projectId;
+/* ISI DI SINI: kunci API khusus Google Drive (lihat petunjuk). Kosongkan untuk memakai kunci Firebase. */
+const DRIVE_KEY = '';
+const FB_KEY = DRIVE_KEY || app.options.apiKey, FB_PID = app.options.projectId;
 const driveApi = fid => `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fid)}?alt=media&supportsAllDrives=true&key=${encodeURIComponent(FB_KEY)}`;
 const driveAlt = fid => `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fid)}&confirm=t`;
 function playerHtml(v){
@@ -539,6 +541,7 @@ function initPlayer(v){
         det = [r.status, e.status, e.errors && e.errors[0] && e.errors[0].reason, e.message].filter(Boolean).join(' | ').slice(0, 220);
         const why = JSON.stringify(e);
         if(/SERVICE_DISABLED|accessNotConfigured/i.test(why)){ msg = 'Google Drive API belum diaktifkan di proyek Firebase.'; fix = lnk(`https://console.cloud.google.com/apis/library/drive.googleapis.com?project=${FB_PID}`, 'Aktifkan Drive API (klik Enable)'); }
+        else if(/API_KEY_SERVICE_BLOCKED|Permission denied on the service|PERMISSION_DENIED/i.test(why) && !/notFound/i.test(why) && !DRIVE_KEY){ msg = 'Kunci API Firebase tidak diizinkan memakai Google Drive. Buat kunci baru khusus Drive, lalu tempel di baris DRIVE_KEY pada file.'; fix = lnk(`https://console.cloud.google.com/apis/credentials?project=${FB_PID}`, 'Buka Credentials, Create credentials, API key'); }
         else if(/API_KEY_SERVICE_BLOCKED/i.test(why)){ msg = 'Kunci API dibatasi dan belum mengizinkan Drive API.'; fix = lnk(`https://console.cloud.google.com/apis/credentials?project=${FB_PID}`, 'Buka Credentials, tambahkan Google Drive API'); }
         else if(/REFERRER_BLOCKED|HTTP_REFERRER/i.test(why)){ msg = 'Kunci API menolak domain situs ini.'; fix = lnk(`https://console.cloud.google.com/apis/credentials?project=${FB_PID}`, 'Buka Credentials, izinkan domain situs'); }
         else if(r.status === 404 || /notFound/i.test(why)){ msg = 'File tidak ditemukan. Pastikan Drive dibagikan: Siapa saja yang memiliki link.'; }
