@@ -249,6 +249,8 @@ dialog .acts{margin-top:18px}
 .verr .veb{display:flex;gap:8px;justify-content:center;margin-top:6px}
 .verr .veb button{height:34px;padding:0 14px;border-radius:17px;border:0;font:700 13px system-ui,sans-serif;cursor:pointer;background:#ffffff26;color:#fff}
 .verr .veb button#pretry{background:var(--gold);color:#111}
+
+.verr .vdt{font-size:10.5px;color:#9a9a9a;word-break:break-word;max-width:94%;margin:0 auto}
 </style>
 </head>
 <body>
@@ -527,13 +529,14 @@ function initPlayer(v){
   const cands = v.src ? [v.src] : [driveApi(v.fid), driveSrc(v.fid), driveAlt(v.fid)];
   let ci = 0, ok = false, timer = null;
   const driveFail = async () => {
-    spin(false); let msg = 'Video belum bisa diputar langsung dari Drive.', fix = '';
+    spin(false); let msg = 'Video belum bisa diputar langsung dari Drive.', fix = '', det = '';
     const lnk = (h, t) => `<a href="${h}" target="_blank" rel="noopener">${t}</a>`;
     try{
       const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(v.fid)}?fields=id,mimeType,size&supportsAllDrives=true&key=${encodeURIComponent(FB_KEY)}`);
       if(r.ok){ msg = 'Drive menolak pemutaran (kuota unduh file habis, atau format video tidak didukung HP).'; }
       else {
         const j = await r.json().catch(() => ({})), e = j.error || {};
+        det = [r.status, e.status, e.errors && e.errors[0] && e.errors[0].reason, e.message].filter(Boolean).join(' | ').slice(0, 220);
         const why = JSON.stringify(e);
         if(/SERVICE_DISABLED|accessNotConfigured/i.test(why)){ msg = 'Google Drive API belum diaktifkan di proyek Firebase.'; fix = lnk(`https://console.cloud.google.com/apis/library/drive.googleapis.com?project=${FB_PID}`, 'Aktifkan Drive API (klik Enable)'); }
         else if(/API_KEY_SERVICE_BLOCKED/i.test(why)){ msg = 'Kunci API dibatasi dan belum mengizinkan Drive API.'; fix = lnk(`https://console.cloud.google.com/apis/credentials?project=${FB_PID}`, 'Buka Credentials, tambahkan Google Drive API'); }
@@ -542,10 +545,10 @@ function initPlayer(v){
         else if(r.status === 403 || r.status === 401){ msg = 'Drive menolak akses file. Pastikan dibagikan: Siapa saja yang memiliki link.'; }
         else msg = 'Drive menolak: ' + (e.message || r.status);
       }
-    }catch(err){ msg = 'Tidak ada koneksi ke Google Drive.'; }
+    }catch(err){ msg = 'Tidak ada koneksi ke Google Drive.'; det = String(err && err.message || err).slice(0, 120); }
     const bx = g('pbox'); if(!bx) return;
     const old = bx.querySelector('.verr'); if(old) old.remove();
-    bx.insertAdjacentHTML('beforeend', `<div class="verr ov"><div class="vem">${msg}</div>${fix ? `<div class="vfx">${fix}</div>` : ''}<div class="veb"><button id="pretry">Coba lagi</button><button id="pdrv">Pemutar Drive</button></div></div>`);
+    bx.insertAdjacentHTML('beforeend', `<div class="verr ov"><div class="vem">${msg}</div>${fix ? `<div class="vfx">${fix}</div>` : ''}${det ? `<div class="vdt">${esc(det)}</div>` : ''}<div class="veb"><button id="pretry">Coba lagi</button><button id="pdrv">Pemutar Drive</button></div></div>`);
     g('pretry').onclick = () => { const o = bx.querySelector('.verr'); if(o) o.remove(); ok = false; ci = 0; vd.src = cands[0]; vd.load(); spin(true); arm(); };
     g('pdrv').onclick = () => playerFallback(v);
   };
