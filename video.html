@@ -239,6 +239,7 @@ dialog .acts{margin-top:18px}
 .vyt,.vyt iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
 .vyt{overflow:hidden}.vyt.por::before,.vyt.por::after{content:'';position:absolute;top:0;bottom:0;width:var(--sm,0);background:#000;z-index:1;pointer-events:none}.vyt.por::before{left:0}.vyt.por::after{right:0}
 .vqm{display:none;position:absolute;right:8px;bottom:8px;z-index:7;flex-direction:column;background:rgba(18,18,18,.96);border-radius:12px;padding:6px;max-height:78%;overflow:auto;box-shadow:0 6px 24px #000a}.vqm.open{display:flex}.vqm button{border:0;background:transparent;color:#fff;font:600 14px system-ui,sans-serif;padding:9px 18px;text-align:left;border-radius:8px;cursor:pointer;white-space:nowrap}.vqm button.on{color:var(--gold,#fbbf24)}.vqm button.on::after{content:' \2713'}
+.vp:not(.fsx) #pfit{display:none}.vp.fsx:not(.nofill) video{object-fit:cover}
 .vposter{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;transition:opacity .2s}
 .vposter.hide{opacity:0;pointer-events:none}
 .vtap{position:absolute;inset:0;z-index:2;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -472,7 +473,7 @@ function playerHtml(v){
     : `<video id="pv" playsinline webkit-playsinline preload="auto"${poster ? ` poster="${esc(poster)}"` : ''}></video>`;
   return `<div class="vbox" id="pbox">${media}<div class="vspin" id="pspin"></div>${yt ? '<div class="vqm" id="pqm"></div>' : ''}<div class="blk"><img src="RHN LOGO.jpg" alt="" onerror="this.replaceWith('RHN')"></div></div>
   <div class="vctl"><input type="range" class="vseek" id="pseek" min="0" max="1000" value="0" step="1" aria-label="Geser posisi video">
-   <div class="vrow"><button class="vb vplay" id="pplay" aria-label="Putar">${SVG.play}</button><button class="vb" id="pb10" aria-label="Mundur 10 detik">${SVG.back}</button><button class="vb" id="pf10" aria-label="Maju 10 detik">${SVG.fwd}</button><span class="vtime" id="ptime">0:00 / 0:00</span><span class="sp"></span>${yt ? '<button class="vb vtxt" id="pq" aria-label="Kualitas video">Auto</button>' : ''}<button class="vb vtxt" id="pspd" aria-label="Kecepatan">1x</button><button class="vb" id="pmute" aria-label="Suara">${SVG.vol}</button><button class="vb" id="pfs" aria-label="Layar penuh">${SVG.fs}</button></div></div>`;
+   <div class="vrow"><button class="vb vplay" id="pplay" aria-label="Putar">${SVG.play}</button><button class="vb" id="pb10" aria-label="Mundur 10 detik">${SVG.back}</button><button class="vb" id="pf10" aria-label="Maju 10 detik">${SVG.fwd}</button><span class="vtime" id="ptime">0:00 / 0:00</span><span class="sp"></span>${yt ? '<button class="vb vtxt" id="pq" aria-label="Kualitas video">Auto</button>' : ''}<button class="vb vtxt" id="pspd" aria-label="Kecepatan">1x</button><button class="vb" id="pmute" aria-label="Suara">${SVG.vol}</button><button class="vb vtxt" id="pfit" aria-label="Isi layar atau pas layar">Isi</button><button class="vb" id="pfs" aria-label="Layar penuh">${SVG.fs}</button></div></div>`;
 }
 /* pemutar dikunci: TIDAK ada lagi pengalihan ke pemutar bawaan Drive (iframe). Tampilan selalu pemutar kustom di HP maupun komputer */
 try{ Object.keys(localStorage).forEach(k => { if(k.indexOf('rv_bad_') === 0) localStorage.removeItem(k); }); }catch(e){}
@@ -529,6 +530,11 @@ function initPlayer(v){
   g('pspd').onclick = () => { if(!A) return; si = (si + 1) % sp.length; A.rate(sp[si]); g('pspd').textContent = sp[si] + 'x'; };
   g('pmute').onclick = () => { if(!A) return; A.mute(!A.muted()); g('pmute').innerHTML = A.muted() ? SVG.mute : SVG.vol; };
   g('pfs').onclick = () => { fs ? exitFs() : enterFs(); };
+  /* layar penuh: "Isi" = gambar memenuhi seluruh layar (kiri-kanan tidak ada hitam, tepi atas/bawah terpotong); "Pas" = gambar utuh */
+  let fill = true; try{ fill = localStorage.getItem('rv_fill') !== '0'; }catch(e){}
+  const applyFill = () => { pl.classList.toggle('nofill', !fill); const b = g('pfit'); if(b) b.textContent = fill ? 'Isi' : 'Pas'; window.__fitYt && window.__fitYt(); };
+  g('pfit').onclick = () => { fill = !fill; try{ localStorage.setItem('rv_fill', fill ? '1' : '0'); }catch(e){} applyFill(); wake(); };
+  applyFill();
   g('pplay').addEventListener('pointerdown', wake); g('pseek').addEventListener('pointerdown', wake); g('pf10').addEventListener('pointerdown', wake); g('pb10').addEventListener('pointerdown', wake);
   seek.addEventListener('input', () => { drag = true; const d = A ? A.dur() : 0; if(d) A.seek(seek.value / 1000 * d); else seek.value = 0; upd(); });
   const end = () => { drag = false; };
@@ -538,15 +544,23 @@ function initPlayer(v){
     /* ===== YouTube: tampilan bawaan YouTube disembunyikan, semua kontrol memakai bar di bawah ===== */
     g('ptap').onclick = tapVid;
     /* ===== sembunyikan UI YouTube: video landscape = iframe dibuat lebih tinggi lalu bagian atas/bawah (judul, logo, "Video lainnya", ikon link) terpotong; video vertikal = sisi kiri/kanan ditutup hitam ===== */
-    const ybox = g('pbox'), yvt = ybox.querySelector('.vyt'); let por = false;
+    const ybox = g('pbox'), yvt = ybox.querySelector('.vyt'); let por = false, qualH = 0;
     const fitYt = () => {
       const f = yvt.querySelector('iframe'); if(!f) return;
       const W = ybox.clientWidth, H = ybox.clientHeight; if(!W || !H) return;
-      const P = 104; yvt.classList.toggle('por', por);
-      if(por){ f.style.cssText = ''; yvt.style.setProperty('--sm', Math.max(0, (W - H * 9 / 16) / 2) + 'px'); }
-      else { const vw = Math.min(W, H * 16 / 9), vh = vw * 9 / 16; f.style.cssText = 'position:absolute;inset:auto;border:0;background:#000;width:' + vw + 'px;height:' + (vh + 2 * P) + 'px;left:' + ((W - vw) / 2) + 'px;top:' + ((H - vh) / 2 - P) + 'px'; }
+      const PL = 104, dpr = window.devicePixelRatio || 1; yvt.classList.toggle('por', por);
+      /* resolusi: YouTube memilih kualitas dari UKURAN pemutar, jadi iframe dibuat seukuran resolusi pilihan lalu diskalakan ke kotak tampilan */
+      const clampM = x => Math.max(0.2, Math.min(x, 6));
+      if(por){
+        const m = qualH ? clampM((qualH / dpr) / (H * 9 / 16)) : 1;
+        f.style.cssText = 'position:absolute;inset:auto;border:0;background:#000;left:0;top:0;width:' + (W * m) + 'px;height:' + (H * m) + 'px;transform-origin:0 0;transform:scale(' + (1 / m) + ')';
+        yvt.style.setProperty('--sm', Math.max(0, (W - H * 9 / 16) / 2) + 'px');
+      } else {
+        const fsx = pl.classList.contains('fsx') && !pl.classList.contains('nofill'), vw = fsx ? Math.max(W, H * 16 / 9) : Math.min(W, H * 16 / 9), vh = vw * 9 / 16, m = qualH ? clampM((qualH / dpr) / vh) : 1;
+        f.style.cssText = 'position:absolute;inset:auto;border:0;background:#000;width:' + (vw * m) + 'px;height:' + (vh * m + 2 * PL) + 'px;left:' + ((W - vw) / 2) + 'px;top:' + ((H - vh) / 2 - PL / m) + 'px;transform-origin:0 0;transform:scale(' + (1 / m) + ')';
+      }
     };
-    if(window.ResizeObserver) new ResizeObserver(fitYt).observe(ybox);
+    window.__fitYt = fitYt; if(window.ResizeObserver) new ResizeObserver(fitYt).observe(ybox);
     fetch('https://www.youtube.com/oembed?url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + v.yt) + '&format=json').then(r => r.json()).then(j => { if(j && j.width && j.height){ por = j.height > j.width; fitYt(); } }).catch(() => {});
     /* sampul: pakai thumbnail buatan sendiri, lalu thumbnail YouTube yang valid (bukan gambar abu-abu bawaan YouTube) */
     (async () => {
@@ -567,14 +581,10 @@ function initPlayer(v){
     let YP = null, curQ = 'default';
     const QL = {highres: '4320p', hd2160: '2160p', hd1440: '1440p', hd1080: '1080p', hd720: '720p', large: '480p', medium: '360p', small: '240p', tiny: '144p', default: 'Auto', auto: 'Auto'};
     const pq = g('pq'), pqm = g('pqm');
+    const QH = {highres: 4320, hd2160: 2160, hd1440: 1440, hd1080: 1080, hd720: 720, large: 480, medium: 360, small: 240, tiny: 144};
     const applyQ = q => {
-      if(!YP) return;
-      try{
-        const t = YP.getCurrentTime() || 0, pl0 = YP.getPlayerState() === 1;
-        YP.setPlaybackQuality(q);
-        if(pl0) YP.loadVideoById({videoId: v.yt, startSeconds: t, suggestedQuality: q});
-      }catch(e){}
-      setTimeout(() => { try{ const a = YP.getPlaybackQuality(); if(q !== 'default' && a && a !== q && typeof toast === 'function') toast('YouTube memakai ' + (QL[a] || a) + ' untuk video ini'); }catch(e){} }, 5000);
+      qualH = QH[q] || 0; fitYt();
+      try{ if(YP) YP.setPlaybackQuality(q); }catch(e){}
     };
     if(pq && pqm){
       pq.onclick = e => {
