@@ -467,7 +467,7 @@ function playerHtml(v){
   const poster = yt ? `https://i.ytimg.com/vi/${v.yt}/maxresdefault.jpg` : (thSrc(v)[0] || '');
   const media = yt
     ? `<div class="vyt"><div id="pyt"></div></div><img class="vposter" id="pposter" src="${esc(poster)}" alt="" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='https://i.ytimg.com/vi/${esc(v.yt)}/mqdefault.jpg'"><div class="vtap" id="ptap"></div>`
-    : `<video id="pv" playsinline webkit-playsinline preload="metadata"${poster ? ` poster="${esc(poster)}"` : ''}></video>`;
+    : `<video id="pv" playsinline webkit-playsinline preload="auto"${poster ? ` poster="${esc(poster)}"` : ''}></video>`;
   return `<div class="vbox" id="pbox">${media}<div class="vspin" id="pspin"></div><div class="blk"><img src="RHN LOGO.jpg" alt="" onerror="this.replaceWith('RHN')"></div></div>
   <div class="vctl"><input type="range" class="vseek" id="pseek" min="0" max="1000" value="0" step="1" aria-label="Geser posisi video">
    <div class="vrow"><button class="vb vplay" id="pplay" aria-label="Putar">${SVG.play}</button><button class="vb" id="pb10" aria-label="Mundur 10 detik">${SVG.back}</button><button class="vb" id="pf10" aria-label="Maju 10 detik">${SVG.fwd}</button><span class="vtime" id="ptime">0:00 / 0:00</span><span class="sp"></span><button class="vb vtxt" id="pspd" aria-label="Kecepatan">1x</button><button class="vb" id="pmute" aria-label="Suara">${SVG.vol}</button><button class="vb" id="pfs" aria-label="Layar penuh">${SVG.fs}</button></div></div>`;
@@ -597,7 +597,7 @@ function initPlayer(v){
   };
   /* langkah terakhir: unduh lewat Drive API lalu putar dari memori, tetap di pemutar kustom */
   const tryBlob = async () => {
-    blobTried = true; spin(true);
+    blobTried = true; bgStarted = true; spin(true);
     try{
       const r = await fetch(driveApi(v.fid)); if(!r.ok) throw new Error(r.status);
       const b = await r.blob(); if(!alive()) return;
@@ -614,7 +614,27 @@ function initPlayer(v){
     else { driveFail(); }
   };
   vd.addEventListener('error', () => { lastCode = vd.error ? vd.error.code : 0; if(!ok) next(); else spin(false); });
-  vd.addEventListener('loadedmetadata', () => { ok = true; clearTimeout(timer); upd(); });
+  /* anti-macet: setelah video mulai jalan, seluruh file diunduh diam-diam ke memori lalu pemutaran dialihkan ke salinan itu (posisi, kecepatan, dan status putar dipertahankan). Setelah itu geser/putar tanpa buffering */
+  let bgStarted = false;
+  const bgCache = async () => {
+    if(bgStarted || v.src || !v.fid) return; bgStarted = true;
+    try{
+      const r = await fetch(driveApi(v.fid)); if(!r.ok || !r.body) return;
+      const len = +r.headers.get('content-length') || 0;
+      if(len > 450 * 1024 * 1024){ try{ r.body.cancel(); }catch(e){} return; }
+      const rd = r.body.getReader(), ch = [];
+      for(;;){ const x = await rd.read(); if(x.done) break; if(!alive()){ try{ rd.cancel(); }catch(e){} return; } ch.push(x.value); }
+      if(!alive()) return;
+      const u = URL.createObjectURL(new Blob(ch, {type: 'video/mp4'}));
+      const old = vd.currentSrc || vd.src, t = vd.currentTime, play = !vd.paused, rate = vd.playbackRate;
+      const restore = () => { try{ vd.currentTime = t; vd.playbackRate = rate; }catch(e){} if(play) vd.play().catch(() => {}); };
+      const onm = () => { vd.removeEventListener('loadedmetadata', onm); vd.removeEventListener('error', onerr); restore(); };
+      const onerr = () => { vd.removeEventListener('loadedmetadata', onm); vd.removeEventListener('error', onerr); vd.src = old; vd.load(); vd.addEventListener('loadedmetadata', function f(){ vd.removeEventListener('loadedmetadata', f); restore(); }); };
+      vd.addEventListener('loadedmetadata', onm); vd.addEventListener('error', onerr);
+      vd.src = u; vd.load();
+    }catch(e){}
+  };
+  vd.addEventListener('loadedmetadata', () => { ok = true; clearTimeout(timer); upd(); setTimeout(bgCache, 800); });
   vd.addEventListener('progress', () => { if(!ok) arm(); });
   vd.addEventListener('timeupdate', upd); vd.addEventListener('durationchange', upd);
   vd.addEventListener('play', () => { setPlaying(true); if(!ok){ spin(true); arm(); } }); vd.addEventListener('pause', () => setPlaying(false)); vd.addEventListener('ended', () => setPlaying(false));
