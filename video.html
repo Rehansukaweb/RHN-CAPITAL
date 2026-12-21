@@ -265,6 +265,20 @@ html.fslock,html.fslock body{overflow:hidden!important;overscroll-behavior:none}
 .vp.fsx .vctl{position:absolute;left:0;right:0;bottom:0;z-index:5;background:linear-gradient(to top,rgba(0,0,0,.82),rgba(0,0,0,0));padding:18px 14px 8px;transition:opacity .25s}
 .vp.fsx.idle .vctl{opacity:0;pointer-events:none}
 .vp.fsx .blk{top:8px;right:12px;width:clamp(36px,7%,56px)}
+#pc{margin-top:16px}
+.cmh{font-size:16px;font-weight:700;margin-bottom:12px}
+.cmf{display:flex;gap:10px;align-items:flex-start;margin-bottom:18px}
+.cmx{flex:1;min-width:0}
+.cmx textarea{width:100%;resize:none;background:transparent;border:0;border-bottom:1px solid var(--border2);color:var(--text);font:inherit;padding:6px 0;outline:none;min-height:34px;max-height:140px;overflow-y:auto}
+.cmx textarea:focus{border-bottom-color:var(--gold)}
+.cmb{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.cmb .btn:disabled{opacity:.45;cursor:default}
+.cm{display:flex;gap:10px;margin-bottom:16px}
+.cmbody{flex:1;min-width:0}
+.cmm{font-size:13px}.cmm b{margin-right:6px}
+.cmtxt{white-space:pre-wrap;word-break:break-word;font-size:14px;margin-top:2px}
+.cmd{background:none;border:0;color:var(--text3);font-size:12px;cursor:pointer;padding:4px 0}
+.cmd:hover{color:#ef4444}
 </style>
 </head>
 <body>
@@ -308,11 +322,16 @@ html.fslock,html.fslock body{overflow:hidden!important;overscroll-behavior:none}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, doc, setDoc, onSnapshot, collection, query, where, serverTimestamp, increment } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getFirestore, doc, setDoc, onSnapshot, collection, query, where, serverTimestamp, increment, addDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const app = initializeApp({apiKey:"AIzaSyCz5VpicTxjLeUV-yyc_3QGnui3KrcN8sY",authDomain:"rhncapital-76302.firebaseapp.com",projectId:"rhncapital-76302",storageBucket:"rhncapital-76302.firebasestorage.app",messagingSenderId:"440018597348",appId:"1:440018597348:web:e94b5a4c7c3107831703f1"}, 'rhn-video');
 const auth = getAuth(app), db = getFirestore(app), ref = doc(db, 'appConfig', 'videoList');
 const ADMIN_EMAIL = "rehantop245@gmail.com";
+/* ISI DI SINI: alamat Web App Google Apps Script (lihat kode-apps-script.gs). Dipakai untuk jumlah ditonton, penonton live, dan komentar. */
+const API_URL = '';
+const apiOn = () => API_URL.indexOf('https://script.google.com/') === 0;
+const apiGet = o => fetch(API_URL + '?' + new URLSearchParams(o)).then(r => r.json());
+const apiPost = o => fetch(API_URL, { method: 'POST', body: JSON.stringify(o) }).then(r => r.json());
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -352,6 +371,10 @@ let counts = {}, viewsOk = false, unsub2 = null;
 const vtxt = v => viewsOk ? num(counts[v.id]) + ' x ditonton • ' : '';
 function listenCounts(){
   if(unsub2) unsub2();
+  if(apiOn()){
+    const pull = () => apiGet({ a: 'counts' }).then(j => { if(j && j.counts){ counts = j.counts; viewsOk = true; render(); } }).catch(() => {});
+    pull(); const t = setInterval(pull, 20000); unsub2 = () => clearInterval(t); return;
+  }
   unsub2 = onSnapshot(query(collection(db,'downloadClicks'), where('day','>=','vid_'), where('day','<','vid`')),
     s => { counts = {}; s.forEach(d => { counts[d.id.slice(4)] = Number(d.data().clicks) || 0; }); viewsOk = true; render(); },
     () => { viewsOk = false; render(); });
@@ -632,7 +655,9 @@ function initPlayer(v){
     }
     loadYT().then(() => {
       if(!alive()) return;
-      let yp = null, hideT = null, ytSave = 0, started = false; const poster = g('pposter');
+      let yp = null, hideT = null, ytSave = 0, started = false, covered = false, ended = false;
+      /* akhir video: kartu rekomendasi/end-screen YouTube muncul di ~5+ detik terakhir. Sebelum itu gambar ditutup sampul sendiri (suara tetap jalan) supaya video murni tanpa rekomendasi */
+      const END_COVER = 8; const poster = g('pposter');
       let ytPos = 0; try{ ytPos = +localStorage.getItem('rv_pos_yt_' + v.yt) || 0; }catch(e){}
       yp = new YT.Player('pyt', { videoId: v.yt, playerVars: { start: ytPos > 3 ? Math.floor(ytPos) : 0, controls: 0, playsinline: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0, cc_load_policy: 0 }, events: {
         onReady: () => {
@@ -640,7 +665,7 @@ function initPlayer(v){
           A = { play: () => yp.playVideo(), pause: () => yp.pauseVideo(), time: () => yp.getCurrentTime() || 0, dur: () => yp.getDuration() || 0,
                 seek: t => yp.seekTo(t, true), rate: r => yp.setPlaybackRate(r), mute: m => m ? yp.mute() : yp.unMute(), muted: () => yp.isMuted() };
           upd();
-          const iv = setInterval(() => { if(!alive()){ clearInterval(iv); try{ yp.destroy(); }catch(e){} return; } upd(); const nw = Date.now(); if(nw - ytSave > 3000){ ytSave = nw; try{ const d = A.dur(), c = A.time(); if(d && c > 3 && c < d - 5) localStorage.setItem('rv_pos_yt_' + v.yt, String(Math.floor(c))); else if(d && c >= d - 5) localStorage.removeItem('rv_pos_yt_' + v.yt); }catch(e){} } }, 250);
+          const iv = setInterval(() => { if(!alive()){ clearInterval(iv); try{ yp.destroy(); }catch(e){} return; } upd(); { const d = A.dur(), c = A.time(), z = Math.min(END_COVER, d / 3); if(d > 25 && d - c <= z){ if(!covered){ covered = true; if(poster) poster.classList.remove('hide'); yvt.classList.add('cov'); } } else if(covered){ covered = false; if(!ended && started){ if(poster) poster.classList.add('hide'); yvt.classList.remove('cov'); } } } const nw = Date.now(); if(nw - ytSave > 3000){ ytSave = nw; try{ const d = A.dur(), c = A.time(); if(d && c > 3 && c < d - 5) localStorage.setItem('rv_pos_yt_' + v.yt, String(Math.floor(c))); else if(d && c >= d - 5) localStorage.removeItem('rv_pos_yt_' + v.yt); }catch(e){} } }, 250);
         },
         onStateChange: e => {
           const st = e.data;
@@ -648,10 +673,10 @@ function initPlayer(v){
           const hidePoster = () => { if(poster) poster.classList.add('hide'); yvt.classList.remove('cov'); };
           const showPoster = () => { if(poster) poster.classList.remove('hide'); yvt.classList.add('cov'); };
           if(st === 1 && holdPause){ holdPause = false; spin(false); try{ yp.pauseVideo(); }catch(e){} return; }
-          if(st === 1){ setPlaying(true); spin(false); clearTimeout(hideT); hideT = setTimeout(hidePoster, started ? 0 : 700); started = true; if(window.__chkQ) window.__chkQ(); }
+          if(st === 1){ ended = false; setPlaying(true); spin(false); clearTimeout(hideT); hideT = setTimeout(() => { if(!covered) hidePoster(); }, started ? 0 : 700); started = true; if(window.__chkQ) window.__chkQ(); }
           else if(st === 3){ spin(true); }
-          else if(st === 0){ setPlaying(false); spin(false); clearTimeout(hideT); showPoster(); try{ yp.seekTo(0, true); yp.pauseVideo(); }catch(e){} }
-          else if(st === 2){ setPlaying(false); spin(false); clearTimeout(hideT); hidePoster(); }
+          else if(st === 0){ ended = true; setPlaying(false); spin(false); clearTimeout(hideT); showPoster(); try{ yp.seekTo(0, true); yp.pauseVideo(); }catch(e){} }
+          else if(st === 2){ setPlaying(false); spin(false); clearTimeout(hideT); if(!covered) hidePoster(); }
           else { setPlaying(false); spin(false); clearTimeout(hideT); if(!started) showPoster(); }
         },
         onPlaybackQualityChange: () => { if(window.__chkQ) window.__chkQ(); },
@@ -741,29 +766,66 @@ function initPlayer(v){
   vd.src = cands[0]; arm();
 }
 /* ===== penonton live: heartbeat tiap 20 detik ke Firestore, hitung yang aktif <60 detik ===== */
-let liveT = null, liveUnsub = null, liveId = null, liveVals = null, SID = '';
+let liveT = null, liveUnsub = null, liveId = null, liveVals = null, liveErr = false, SID = '';
 try{ SID = localStorage.getItem('rv_sid') || ''; if(!SID){ SID = Math.random().toString(36).slice(2, 10) + Date.now().toString(36); localStorage.setItem('rv_sid', SID); } }catch(e){ SID = Math.random().toString(36).slice(2, 10); }
 function paintLive(){
   const e = $('vlive'); if(!e) return;
   if(liveVals === null){ e.textContent = ''; return; }
-  const now = Date.now(); let n = liveVals.filter(t => t === 0 || now - t < 60000).length; if(n < 1) n = 1;
-  e.innerHTML = '<span style="color:#ef4444">●</span> ' + num(n) + ' sedang menonton';
+  e.innerHTML = '<span style="color:#ef4444">●</span> ' + num(Math.max(1, liveVals)) + ' sedang menonton';
 }
 function stopLive(){ clearInterval(liveT); liveT = null; if(liveUnsub){ liveUnsub(); liveUnsub = null; } liveId = null; liveVals = null; }
 function startLive(id){
   if(liveId === id){ paintLive(); return; }
-  stopLive(); liveId = id;
-  const beat = () => { if(!$('vlive')){ stopLive(); return; } if(document.hidden) return; setDoc(doc(db, 'downloadClicks', 'live_' + id + '_' + SID), { day: 'live_' + id, clicks: 0, lastAt: serverTimestamp() }, { merge: true }).catch(() => {}); };
-  beat(); liveT = setInterval(() => { beat(); paintLive(); }, 20000);
-  liveUnsub = onSnapshot(query(collection(db, 'downloadClicks'), where('day', '==', 'live_' + id)),
-    s => { liveVals = []; s.forEach(d => { const t = d.data().lastAt; liveVals.push(t && t.toMillis ? t.toMillis() : 0); }); paintLive(); },
-    () => { liveVals = null; paintLive(); });
+  stopLive(); liveId = id; if(!apiOn()) return;
+  const beat = () => { if(!$('vlive')){ stopLive(); return; } if(document.hidden) return; apiGet({ a: 'beat', v: id, s: SID }).then(j => { if(j && typeof j.live === 'number'){ liveVals = j.live; paintLive(); } }).catch(() => {}); };
+  beat(); liveT = setInterval(beat, 15000);
 }
 window.addEventListener('hashchange', () => { if(location.hash.indexOf('#v/') !== 0) stopLive(); });
+/* ===== komentar (koleksi videoComments) ===== */
+let cmUnsub = null, cmId = null, cmList = [], cmErr = false;
+function cmAv(n, ph){ return '<div class="av">' + (ph ? '<img src="' + esc(ph) + '" referrerpolicy="no-referrer" alt="" onerror="this.remove()">' : esc((n || '?').trim().charAt(0).toUpperCase())) + '</div>'; }
+function paintCm(){
+  const L = $('cml'), N = $('cmn'); if(!L) return;
+  if(N) N.textContent = cmErr ? 'Komentar' : num(cmList.length) + ' komentar';
+  if(cmErr){ L.innerHTML = '<div class="mu">Komentar belum bisa dimuat.</div>'; return; }
+  if(!cmList.length){ L.innerHTML = '<div class="mu">Belum ada komentar. Jadilah yang pertama.</div>'; return; }
+  const me = auth.currentUser;
+  L.innerHTML = cmList.map(c => '<div class="cm">' + cmAv(c.name, c.photo) + '<div class="cmbody"><div class="cmm"><b>' + esc(c.name) + '</b><span class="mu">' + ago(c.ts) + '</span></div><div class="cmtxt">' + esc(c.text) + '</div>' + ((me && (me.uid === c.uid || admin)) ? '<button class="cmd" data-d="' + esc(c.id) + '">Hapus</button>' : '') + '</div></div>').join('');
+}
+function stopComments(){ if(cmUnsub){ cmUnsub(); cmUnsub = null; } cmId = null; cmList = []; }
+function startComments(id){
+  const box = $('pc'); if(!box || !apiOn()) return;
+  if(cmId === id && $('cmi')){ paintCm(); return; }
+  stopComments(); cmId = id; cmErr = false;
+  const me = auth.currentUser, nm = me ? (me.displayName || (me.email || '').split('@')[0] || 'Pengguna') : '';
+  box.innerHTML = '<div class="cmh" id="cmn">Komentar</div>' + (me
+    ? '<div class="cmf">' + cmAv(nm, me.photoURL) + '<div class="cmx"><textarea id="cmi" rows="1" maxlength="500" placeholder="Tulis komentar..."></textarea><div class="cmb"><span class="mu" id="cmc">0/500</span><button class="btn g" id="cms" disabled>Kirim</button></div></div></div>'
+    : '<div class="mu" style="margin-bottom:14px">Masuk untuk menulis komentar.</div>') + '<div id="cml"></div>';
+  const pull = () => { if(cmId !== id) return; apiGet({ a: 'clist', v: id }).then(j => { if(cmId !== id) return; if(j && j.list){ cmErr = false; cmList = j.list; } else cmErr = true; paintCm(); }).catch(() => { cmErr = true; paintCm(); }); };
+  const ta = $('cmi'), bt = $('cms');
+  if(ta){
+    const sync = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 140) + 'px'; $('cmc').textContent = ta.value.length + '/500'; bt.disabled = !ta.value.trim(); };
+    ta.addEventListener('input', sync);
+    bt.onclick = async () => {
+      const u = auth.currentUser, t = ta.value.trim(); if(!u || !t) return; bt.disabled = true;
+      try{
+        const tok = await u.getIdToken(), r = await apiPost({ a: 'cadd', v: id, tok, uid: u.uid, name: u.displayName || '', photo: u.photoURL || '', text: t });
+        if(r && r.ok){ ta.value = ''; sync(); pull(); } else { toast(r && r.error === 'cepat' ? 'Tunggu sebentar sebelum kirim lagi' : 'Komentar gagal dikirim'); sync(); }
+      }catch(e){ toast('Komentar gagal dikirim'); sync(); }
+    };
+  }
+  $('cml').onclick = async e => {
+    const b = e.target.closest('[data-d]'); if(!b) return;
+    if(!confirm('Hapus komentar ini?')) return;
+    try{ const u = auth.currentUser, tok = await u.getIdToken(), r = await apiPost({ a: 'cdel', id: b.dataset.d, tok, uid: u.uid }); if(r && r.ok) pull(); else toast('Gagal menghapus'); }catch(err){ toast('Gagal menghapus'); }
+  };
+  pull(); const iv = setInterval(pull, 8000); cmUnsub = () => clearInterval(iv);
+}
+window.addEventListener('hashchange', () => { if(location.hash.indexOf('#v/') !== 0) stopComments(); });
 function watch(id){
   const v = vids.find(x=>x.id===id);
   if(!v){ $('app').innerHTML = '<div class="empty"><h2>Video tidak ada</h2><p>Mungkin sudah dihapus admin.</p></div>'; return }
-  if(!admin && !sessionStorage.getItem('rv_'+id)){ try{sessionStorage.setItem('rv_'+id,'1')}catch(e){} setDoc(doc(db,'downloadClicks','vid_'+id), { day:'vid_'+id, clicks:increment(1), lastAt:serverTimestamp() }, { merge:true }).catch(()=>{}); }
+  if(!admin && !sessionStorage.getItem('rv_'+id)){ try{sessionStorage.setItem('rv_'+id,'1')}catch(e){} setDoc(doc(db,'downloadClicks','vid_'+id), { day:'vid_'+id, clicks:increment(1), lastAt:serverTimestamp() }, { merge:true }).catch(()=>{}); if(apiOn()) apiGet({ a: 'hit', v: id }).catch(()=>{}); }
   const wsg = JSON.stringify([id, admin, vids.map(x=>[x.id,x.title,x.cat,x.desc,x.thumb,x.fid,x.yt,x.src,x.t])]);
   if(wsg === wSig && $('vmeta')){ $('vmeta').textContent = vtxt(v) + ago(v.t) + ' • ' + (v.cat||'Umum'); return; }
   const psig = JSON.stringify([id, v.fid, v.yt, v.src, v.thumb]);
@@ -776,13 +838,13 @@ function watch(id){
   ${v.desc?`<div class="desc clamp" onclick="this.classList.toggle('clamp')">${esc(v.desc).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener" style="color:var(--gold);text-decoration:underline">$1</a>')}</div>${v.desc.length>90||v.desc.includes('\n')?'<div class="dmore" onclick="this.previousElementSibling.click()">...selengkapnya</div>':''}`:''}`;
   const asideInner = `${rel.length?'<div class="rh">Video lainnya</div>':''}<div class="reld">${rel.map(r=>`<div class="rel" onclick="location.hash='v/${r.id}'">${thHtml(r)}<div><h3>${esc(r.title)}</h3><div class="mu">${esc(r.cat||'Umum')}<br>${vtxt(r)}${ago(r.t)}</div></div></div>`).join('')||'<p class="mu">Belum ada video lain.</p>'}</div><div class="relm">${rel.map(card).join('')}</div>`;
   const bindSh = () => { const b = $('sh'); if(b) b.onclick = () => navigator.clipboard.writeText(location.href).then(()=>toast('Tautan disalin'),()=>toast('Salin tautan dari address bar')); };
-  if(same){ $('pi').innerHTML = infoInner; $('pa').innerHTML = asideInner; bindSh(); startLive(id); document.title = v.title + ' - RHN CAPITAL'; return; }
+  if(same){ $('pi').innerHTML = infoInner; $('pa').innerHTML = asideInner; bindSh(); startLive(id); startComments(id); document.title = v.title + ' - RHN CAPITAL'; return; }
   $('app').innerHTML = `<div class="watch"><div>
   <div class="pwrap"><div class="pbar"><button onclick="location.hash=''" aria-label="Kembali">${IC.back}</button><span>RHN CAPITAL Video</span></div><div class="vp" id="player">${playerHtml(v)}</div></div>
-  <div class="pinfo" id="pi">${infoInner}</div></div>
+  <div class="pinfo" id="pi">${infoInner}</div><div class="pinfo" id="pc"></div></div>
   <aside class="pinfo" id="pa">${asideInner}</aside></div>`;
   initPlayer(v); if(plRO) plRO.disconnect(); if(window.ResizeObserver){ plRO = new ResizeObserver(fitPlayer); plRO.observe($('player')); }
-  bindSh(); startLive(id);
+  bindSh(); startLive(id); startComments(id);
   document.title = v.title + ' - RHN CAPITAL'; scrollTo(0,0);
 }
 /* ===== feed ala TikTok ===== */
