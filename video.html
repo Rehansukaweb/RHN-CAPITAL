@@ -238,6 +238,7 @@ dialog .acts{margin-top:18px}
 /* ===== YouTube / error ===== */
 .vyt,.vyt iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
 .vyt{overflow:hidden}.vyt.por::before,.vyt.por::after{content:'';position:absolute;top:0;bottom:0;width:var(--sm,0);background:#000;z-index:1;pointer-events:none}.vyt.por::before{left:0}.vyt.por::after{right:0}
+.vqm{display:none;position:absolute;right:8px;bottom:8px;z-index:7;flex-direction:column;background:rgba(18,18,18,.96);border-radius:12px;padding:6px;max-height:78%;overflow:auto;box-shadow:0 6px 24px #000a}.vqm.open{display:flex}.vqm button{border:0;background:transparent;color:#fff;font:600 14px system-ui,sans-serif;padding:9px 18px;text-align:left;border-radius:8px;cursor:pointer;white-space:nowrap}.vqm button.on{color:var(--gold,#fbbf24)}.vqm button.on::after{content:' \2713'}
 .vposter{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;transition:opacity .2s}
 .vposter.hide{opacity:0;pointer-events:none}
 .vtap{position:absolute;inset:0;z-index:2;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -468,10 +469,10 @@ function playerHtml(v){
   const poster = yt ? `https://i.ytimg.com/vi/${v.yt}/maxresdefault.jpg` : (thSrc(v)[0] || '');
   const media = yt
     ? `<div class="vyt"><div id="pyt"></div></div><img class="vposter" id="pposter" src="${esc(poster)}" alt="" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='https://i.ytimg.com/vi/${esc(v.yt)}/mqdefault.jpg'"><div class="vtap" id="ptap"></div>`
-    : `<video id="pv" playsinline webkit-playsinline preload="metadata"${poster ? ` poster="${esc(poster)}"` : ''}></video>`;
-  return `<div class="vbox" id="pbox">${media}<div class="vspin" id="pspin"></div><div class="blk"><img src="RHN LOGO.jpg" alt="" onerror="this.replaceWith('RHN')"></div></div>
+    : `<video id="pv" playsinline webkit-playsinline preload="auto"${poster ? ` poster="${esc(poster)}"` : ''}></video>`;
+  return `<div class="vbox" id="pbox">${media}<div class="vspin" id="pspin"></div>${yt ? '<div class="vqm" id="pqm"></div>' : ''}<div class="blk"><img src="RHN LOGO.jpg" alt="" onerror="this.replaceWith('RHN')"></div></div>
   <div class="vctl"><input type="range" class="vseek" id="pseek" min="0" max="1000" value="0" step="1" aria-label="Geser posisi video">
-   <div class="vrow"><button class="vb vplay" id="pplay" aria-label="Putar">${SVG.play}</button><button class="vb" id="pb10" aria-label="Mundur 10 detik">${SVG.back}</button><button class="vb" id="pf10" aria-label="Maju 10 detik">${SVG.fwd}</button><span class="vtime" id="ptime">0:00 / 0:00</span><span class="sp"></span><button class="vb vtxt" id="pspd" aria-label="Kecepatan">1x</button><button class="vb" id="pmute" aria-label="Suara">${SVG.vol}</button><button class="vb" id="pfs" aria-label="Layar penuh">${SVG.fs}</button></div></div>`;
+   <div class="vrow"><button class="vb vplay" id="pplay" aria-label="Putar">${SVG.play}</button><button class="vb" id="pb10" aria-label="Mundur 10 detik">${SVG.back}</button><button class="vb" id="pf10" aria-label="Maju 10 detik">${SVG.fwd}</button><span class="vtime" id="ptime">0:00 / 0:00</span><span class="sp"></span>${yt ? '<button class="vb vtxt" id="pq" aria-label="Kualitas video">Auto</button>' : ''}<button class="vb vtxt" id="pspd" aria-label="Kecepatan">1x</button><button class="vb" id="pmute" aria-label="Suara">${SVG.vol}</button><button class="vb" id="pfs" aria-label="Layar penuh">${SVG.fs}</button></div></div>`;
 }
 /* pemutar dikunci: TIDAK ada lagi pengalihan ke pemutar bawaan Drive (iframe). Tampilan selalu pemutar kustom di HP maupun komputer */
 try{ Object.keys(localStorage).forEach(k => { if(k.indexOf('rv_bad_') === 0) localStorage.removeItem(k); }); }catch(e){}
@@ -486,71 +487,6 @@ function loadYT(){
     document.head.append(sc); setTimeout(() => { if(!(window.YT && YT.Player)){ ytApiP = null; rej(); } }, 12000);
   });
   return ytApiP;
-}
-/* ===== cache video (IndexedDB): diunduh bertahap (resume), disimpan di perangkat, pembukaan berikutnya instan & tahan jaringan lambat ===== */
-(() => { const st = document.createElement('style'); st.textContent = '.vprep{position:absolute;left:0;right:0;bottom:0;padding:9px 12px 10px;background:rgba(0,0,0,.72);color:#fff;font:600 12px system-ui,sans-serif;z-index:3;pointer-events:none}.vprep i{display:block;height:4px;background:var(--gold,#fbbf24);width:0;margin-top:6px;border-radius:2px;transition:width .3s}'; document.head.appendChild(st); })();
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-const idbP = new Promise((res, rej) => { try{ const r = indexedDB.open('rhn_video_cache', 1); r.onupgradeneeded = () => { r.result.createObjectStore('meta'); r.result.createObjectStore('chunks'); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('blocked')); }catch(e){ rej(e); } });
-idbP.catch(() => {});
-const idb = (store, mode, fn) => idbP.then(db => new Promise((res, rej) => { const tx = db.transaction(store, mode); const rq = fn(tx.objectStore(store)); tx.oncomplete = () => res(rq && rq.result); tx.onerror = tx.onabort = () => rej(tx.error || new Error('idb')); }));
-try{ navigator.storage && navigator.storage.persist && navigator.storage.persist(); }catch(e){}
-async function clearDriveCache(fid){
-  try{ const m = await idb('meta', 'readonly', s => s.get(fid)); await idb('meta', 'readwrite', s => s.delete(fid));
-    if(m && m.n) for(let i = 0; i < m.n; i++) await idb('chunks', 'readwrite', s => s.delete(fid + ':' + i)); }catch(e){}
-}
-async function getDriveBlob(fid, onProg, alive, onStat){
-  const CH = 2 * 1024 * 1024, MAX = 450 * 1024 * 1024, PAR = 3;
-  let useDb = true, meta = null; const mem = {};
-  try{ meta = await idb('meta', 'readonly', s => s.get(fid)); }catch(e){ useDb = false; }
-  const getC = i => mem[i] ? Promise.resolve(mem[i]) : (useDb ? idb('chunks', 'readonly', s => s.get(fid + ':' + i)).catch(() => undefined) : Promise.resolve(undefined));
-  const putC = (i, b) => { mem[i] = b; return useDb ? idb('chunks', 'readwrite', s => s.put(b, fid + ':' + i)).catch(() => {}) : Promise.resolve(); };
-  const putM = m => useDb ? idb('meta', 'readwrite', s => s.put(m, fid)).catch(() => {}) : Promise.resolve();
-  const assemble = async n => { const a = []; for(let i = 0; i < n; i++){ const c = await getC(i); if(!c) return null; a.push(c); } return new Blob(a, {type: 'video/mp4'}); };
-  const fetchChunk = async i => {
-    let last = '';
-    for(let t = 0; t < 5; t++){
-      if(!alive()) throw new Error('gone');
-      try{
-        const a = i * CH, r = await fetch(driveApi(fid), {headers: {Range: 'bytes=' + a + '-' + (a + CH - 1)}});
-        if(!r.ok){
-          let reason = ''; try{ const j = await r.json(), e = j.error || {}; reason = (e.errors && e.errors[0] && e.errors[0].reason) || e.message || ''; }catch(e){}
-          const err = new Error('http ' + r.status + (reason ? ' ' + reason : '')); err.fatal = r.status >= 400 && r.status < 500 && r.status !== 429 && r.status !== 408; throw err;
-        }
-        if(r.status === 200){ if(+r.headers.get('content-length') > MAX) throw Object.assign(new Error('big'), {fatal: true}); return {buf: await r.arrayBuffer(), whole: true}; }
-        const m = (r.headers.get('content-range') || '').match(/\/(\d+)$/);
-        return {buf: await r.arrayBuffer(), total: m ? +m[1] : 0};
-      }catch(e){
-        if(e.fatal || e.message === 'gone') throw e;
-        last = e.message; onStat && onStat('Jaringan lambat, mencoba lagi (' + (t + 1) + '/5)...');
-        if(navigator.onLine === false) await Promise.race([new Promise(r => addEventListener('online', r, {once: true})), sleep(8000)]);
-        else await sleep(Math.min(500 * Math.pow(2, t), 3000));
-      }
-    }
-    throw new Error('Gagal mengunduh: ' + last);
-  };
-  let size = 0, n = 0, have = 0;
-  if(meta && meta.size && meta.n){ size = meta.size; n = meta.n; have = meta.have || 0;
-    if(meta.done){ const bl = await assemble(n); if(bl){ onProg(1, size, n); return bl; } size = 0; n = 0; have = 0; } }
-  if(!n){
-    const f = await fetchChunk(0);
-    if(f.whole){ size = f.buf.byteLength; n = 1; }
-    else { if(!f.total) throw new Error('Ukuran file tidak terbaca'); size = f.total; if(size > MAX) throw Object.assign(new Error('big'), {fatal: true}); n = Math.ceil(size / CH); }
-    await putC(0, f.buf); have = 1; await putM({size: size, n: n, have: 1, done: n <= 1}); onProg(have / n, size, have, () => assemble(have));
-  }
-  let nxt = have, contig = have, bad = false; const fin = new Set();
-  const worker = async () => {
-    while(!bad){
-      if(!alive()) throw new Error('gone');
-      const i = nxt++; if(i >= n) return;
-      let r; try{ r = await fetchChunk(i); }catch(e){ bad = true; throw e; }
-      await putC(i, r.buf); fin.add(i);
-      while(fin.has(contig)){ fin.delete(contig); contig++; }
-      const c = contig; putM({size: size, n: n, have: c, done: c >= n}); onProg(c / n, size, c, () => assemble(c));
-    }
-  };
-  await Promise.all(Array.from({length: PAR}, worker));
-  const bl = await assemble(n); if(!bl) throw new Error('Cache rusak');
-  return bl;
 }
 function initPlayer(v){
   const pl = $('player'); if(!pl) return;
@@ -627,16 +563,41 @@ function initPlayer(v){
       }
       pp.onerror = null; pp.removeAttribute('src');
     })();
+    /* ===== tombol kualitas (resolusi) seperti YouTube ===== */
+    let YP = null, curQ = 'default';
+    const QL = {highres: '4320p', hd2160: '2160p', hd1440: '1440p', hd1080: '1080p', hd720: '720p', large: '480p', medium: '360p', small: '240p', tiny: '144p', default: 'Auto', auto: 'Auto'};
+    const pq = g('pq'), pqm = g('pqm');
+    const applyQ = q => {
+      if(!YP) return;
+      try{
+        const t = YP.getCurrentTime() || 0, pl0 = YP.getPlayerState() === 1;
+        YP.setPlaybackQuality(q);
+        if(pl0) YP.loadVideoById({videoId: v.yt, startSeconds: t, suggestedQuality: q});
+      }catch(e){}
+      setTimeout(() => { try{ const a = YP.getPlaybackQuality(); if(q !== 'default' && a && a !== q && typeof toast === 'function') toast('YouTube memakai ' + (QL[a] || a) + ' untuk video ini'); }catch(e){} }, 5000);
+    };
+    if(pq && pqm){
+      pq.onclick = e => {
+        e.stopPropagation(); if(!YP || !YP.getAvailableQualityLevels) return;
+        if(pqm.classList.toggle('open')){
+          const l = (YP.getAvailableQualityLevels() || []).filter(x => x !== 'auto' && x !== 'default');
+          pqm.innerHTML = ['default'].concat(l).map(q => '<button data-q="' + q + '" class="' + (q === curQ ? 'on' : '') + '">' + (QL[q] || q) + '</button>').join('');
+        }
+      };
+      pqm.onclick = e => { e.stopPropagation(); const b = e.target.closest('button'); if(!b) return; curQ = b.dataset.q; pq.textContent = QL[curQ] || curQ; pqm.classList.remove('open'); applyQ(curQ); };
+      document.addEventListener('click', () => { if(pqm) pqm.classList.remove('open'); });
+    }
     loadYT().then(() => {
       if(!alive()) return;
-      let yp = null, hideT = null; const poster = g('pposter');
-      yp = new YT.Player('pyt', { videoId: v.yt, playerVars: { controls: 0, playsinline: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0, cc_load_policy: 0 }, events: {
+      let yp = null, hideT = null, ytSave = 0; const poster = g('pposter');
+      let ytPos = 0; try{ ytPos = +localStorage.getItem('rv_pos_yt_' + v.yt) || 0; }catch(e){}
+      yp = new YT.Player('pyt', { videoId: v.yt, playerVars: { start: ytPos > 3 ? Math.floor(ytPos) : 0, controls: 0, playsinline: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0, cc_load_policy: 0 }, events: {
         onReady: () => {
-          fitYt();
+          fitYt(); YP = yp;
           A = { play: () => yp.playVideo(), pause: () => yp.pauseVideo(), time: () => yp.getCurrentTime() || 0, dur: () => yp.getDuration() || 0,
                 seek: t => yp.seekTo(t, true), rate: r => yp.setPlaybackRate(r), mute: m => m ? yp.mute() : yp.unMute(), muted: () => yp.isMuted() };
           upd();
-          const iv = setInterval(() => { if(!alive()){ clearInterval(iv); try{ yp.destroy(); }catch(e){} return; } upd(); }, 250);
+          const iv = setInterval(() => { if(!alive()){ clearInterval(iv); try{ yp.destroy(); }catch(e){} return; } upd(); const nw = Date.now(); if(nw - ytSave > 3000){ ytSave = nw; try{ const d = A.dur(), c = A.time(); if(d && c > 3 && c < d - 5) localStorage.setItem('rv_pos_yt_' + v.yt, String(Math.floor(c))); else if(d && c >= d - 5) localStorage.removeItem('rv_pos_yt_' + v.yt); }catch(e){} } }, 250);
         },
         onStateChange: e => {
           const st = e.data;
@@ -654,22 +615,21 @@ function initPlayer(v){
 
   /* ===== video langsung (.mp4 / Drive) ===== */
   const vd = g('pv'); if(!vd) return;
-  let mode = (v.src || !v.fid) ? 'direct' : 'blob', ready = false, wantPlay = false, resumed = false, lastSave = 0;
+  let mode = 'direct', ready = false, wantPlay = false, resumed = false, lastSave = 0;
   const posKey = 'rv_pos_' + (v.fid || v.id || v.src);
   const savePos = () => { try{ const d = vd.duration, c = vd.currentTime; if(ready && d && isFinite(d)){ if(c > 3 && c < d - 5) localStorage.setItem(posKey, String(Math.floor(c))); else localStorage.removeItem(posKey); } }catch(e){} };
   const getPos = () => { try{ return +localStorage.getItem(posKey) || 0; }catch(e){ return 0; } };
   addEventListener('pagehide', () => { if(alive()) savePos(); });
   document.addEventListener('visibilitychange', () => { if(alive() && document.hidden) savePos(); });
-  A = { play: () => { wantPlay = true; if(ready) vd.play().catch(() => {}); else { setPlaying(true); spin(true); } },
-        pause: () => { wantPlay = false; if(ready) vd.pause(); else { setPlaying(false); spin(false); } }, time: () => vd.currentTime || 0, dur: () => vd.duration || 0,
+  A = { play: () => { wantPlay = true; vd.play().catch(() => {}); },
+        pause: () => { wantPlay = false; vd.pause(); }, time: () => vd.currentTime || 0, dur: () => vd.duration || 0,
         seek: t => { vd.currentTime = t; }, rate: r => { vd.playbackRate = r; }, mute: m => { vd.muted = m; }, muted: () => vd.muted };
   const cands = v.src ? [v.src] : [driveApi(v.fid), driveSrc(v.fid), driveAlt(v.fid)];
-  let ci = 0, round = 0, blobTried = false, ok = false, timer = null, lastCode = 0, retried = false, partial = false, swapT = -1, lastT = 0, det0 = '';
+  let ci = 0, round = 0, blobTried = false, ok = false, timer = null, lastCode = 0, lastT = 0;
   const srcOf = i => cands[i] + (round ? (cands[i].indexOf('?') < 0 ? '?' : '&') + '_r=' + Date.now() : '');
   if(v.fid && !v.src) apiThumb(v.fid).then(u => { if(u && g('pv') === vd) vd.poster = u; });
   const driveFail = async () => {
     spin(false); let msg = 'Video belum bisa diputar langsung dari Drive.', fix = '', det = '';
-    if(det0){ msg = 'Video belum bisa disiapkan.'; }
     const lnk = (h, t) => `<a href="${h}" target="_blank" rel="noopener">${t}</a>`;
     try{
       const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(v.fid)}?fields=id,mimeType,size&supportsAllDrives=true&key=${encodeURIComponent(FB_KEY)}`);
@@ -692,11 +652,10 @@ function initPlayer(v){
         else msg = 'Drive menolak: ' + (e.message || r.status);
       }
     }catch(err){ msg = 'Tidak ada koneksi ke Google Drive.'; det = String(err && err.message || err).slice(0, 120); }
-    if(det0 && !det) det = det0;
     const bx = g('pbox'); if(!bx) return;
     const old = bx.querySelector('.verr'); if(old) old.remove();
     bx.insertAdjacentHTML('beforeend', `<div class="verr ov"><div class="vem">${msg}</div>${fix ? `<div class="vfx">${fix}</div>` : ''}${det ? `<div class="vdt">${esc(det)}</div>` : ''}<div class="veb"><button id="pretry">Coba lagi</button></div></div>`);
-    g('pretry').onclick = () => { const o = bx.querySelector('.verr'); if(o) o.remove(); if(mode === 'blob'){ retried = false; startPrep(); return; } ok = false; ci = 0; round = 0; blobTried = false; vd.src = srcOf(0); vd.load(); spin(true); arm(); };
+    g('pretry').onclick = () => { const o = bx.querySelector('.verr'); if(o) o.remove(); ok = false; ci = 0; round = 0; blobTried = false; vd.src = srcOf(0); vd.load(); spin(true); arm(); };
   };
   /* langkah terakhir: unduh lewat Drive API lalu putar dari memori, tetap di pemutar kustom */
   const tryBlob = async () => {
@@ -718,52 +677,20 @@ function initPlayer(v){
   };
   vd.addEventListener('error', () => {
     lastCode = vd.error ? vd.error.code : 0;
-    if(mode === 'blob' && partial){ partial = false; if(ready) spin(true); return; }
-    if(mode === 'blob' && !ready){ clearDriveCache(v.fid).then(() => { if(!retried){ retried = true; startPrep(); } else driveFail(); }); return; }
     if(!ok) next(); else spin(false);
   });
   vd.addEventListener('loadedmetadata', () => {
     ok = true; ready = true; clearTimeout(timer); upd();
-    if(swapT >= 0){ try{ vd.currentTime = swapT; }catch(e){} swapT = -1; resumed = true; }
     if(!resumed){ resumed = true; const p = getPos(); if(p > 0 && vd.duration && p < vd.duration - 5){ try{ vd.currentTime = p; }catch(e){} } }
     if(wantPlay) vd.play().catch(() => {}); else spin(false);
   });
   vd.addEventListener('progress', () => { if(!ok && mode === 'direct') arm(); });
   vd.addEventListener('timeupdate', () => { lastT = vd.currentTime || 0; upd(); const n = Date.now(); if(n - lastSave > 3000){ lastSave = n; savePos(); } }); vd.addEventListener('durationchange', upd);
-  vd.addEventListener('play', () => { setPlaying(true); if(!ok && mode === 'direct'){ spin(true); arm(); } }); vd.addEventListener('pause', () => { if(partial && vd.ended) return; setPlaying(false); savePos(); }); vd.addEventListener('ended', () => { if(partial){ spin(true); return; } setPlaying(false); savePos(); });
+  vd.addEventListener('play', () => { setPlaying(true); if(!ok && mode === 'direct'){ spin(true); arm(); } }); vd.addEventListener('pause', () => { setPlaying(false); savePos(); }); vd.addEventListener('ended', () => { setPlaying(false); savePos(); });
   vd.addEventListener('waiting', () => spin(true));
   ['playing', 'canplay', 'pause', 'seeked'].forEach(e => vd.addEventListener(e, () => spin(false)));
   vd.addEventListener('click', tapVid);
-  const startPrep = async () => {
-    const bx = g('pbox'); if(!bx) return;
-    const old = bx.querySelector('.verr'); if(old) old.remove();
-    let pr = g('pprep'); if(!pr){ pr = document.createElement('div'); pr.className = 'vprep'; pr.id = 'pprep'; pr.innerHTML = '<span></span><i></i>'; bx.appendChild(pr); }
-    const tx = pr.querySelector('span'), bar = pr.querySelector('i');
-    det0 = ''; pr.style.cssText = ''; tx.style.display = ''; bar.style.marginTop = '';
-    tx.textContent = 'Menyiapkan video...'; bar.style.width = '0'; spin(!ready);
-    let triedPartial = false;
-    const tryPartial = async build => {
-      try{ const bl = await build(); if(!bl || ready || !alive() || partial) return; partial = true; vd.src = URL.createObjectURL(bl); vd.load(); }catch(e){}
-    };
-    try{
-      const blob = await getDriveBlob(v.fid, (p, size, count, build) => {
-        if(!alive()) return; const pc = Math.min(100, Math.round(p * 100)); bar.style.width = pc + '%';
-        if(ready){ tx.style.display = 'none'; pr.style.background = 'transparent'; pr.style.padding = '0'; bar.style.marginTop = '0'; }
-        else tx.textContent = 'Menyiapkan video ' + pc + '% (' + Math.round(size * p / 1048576) + ' / ' + Math.round(size / 1048576) + ' MB). Hanya sekali, berikutnya instan';
-        if(!triedPartial && !ready && build && p < 0.9 && count >= 3){ triedPartial = true; tryPartial(build); }
-      }, alive, m => { if(!ready) tx.textContent = m; });
-      if(!alive()) return;
-      pr.style.display = 'none';
-      swapT = lastT > 1 ? lastT : -1; partial = false;
-      vd.src = URL.createObjectURL(blob); vd.load();
-    }catch(e){
-      if(!alive() || e.message === 'gone') return;
-      pr.style.display = 'none';
-      if(e.message === 'big'){ mode = 'direct'; partial = false; vd.src = cands[0]; arm(); return; }
-      spin(false); det0 = e.message; driveFail();
-    }
-  };
-  if(mode === 'direct'){ vd.src = cands[0]; arm(); } else startPrep();
+  vd.src = cands[0]; arm();
 }
 function watch(id){
   const v = vids.find(x=>x.id===id);
