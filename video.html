@@ -613,15 +613,18 @@ function initPlayer(v){
       /* akhir video: kartu rekomendasi/end-screen YouTube muncul di ~5+ detik terakhir. Sebelum itu gambar ditutup sampul sendiri (suara tetap jalan) supaya video murni tanpa rekomendasi */
       const poster = g('pposter');
       let ytPos = 0; try{ ytPos = +localStorage.getItem('rv_pos_yt_' + v.yt) || 0; }catch(e){}
+      /* matikan subtitle/CC YouTube */
+      const noCC = p => { try{ p.unloadModule('captions'); p.unloadModule('cc'); }catch(_){} };
       yp = new YT.Player('pyt', { videoId: v.yt, playerVars: { start: ytPos > 3 ? Math.floor(ytPos) : 0, controls: 0, playsinline: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0, cc_load_policy: 0 }, events: {
         onReady: () => {
-          fitYt(); YP = yp;
+          noCC(yp); fitYt(); YP = yp;
           A = { play: () => yp.playVideo(), pause: () => yp.pauseVideo(), time: () => yp.getCurrentTime() || 0, dur: () => yp.getDuration() || 0,
                 seek: t => yp.seekTo(t, true), rate: r => yp.setPlaybackRate(r), mute: m => m ? yp.mute() : yp.unMute(), muted: () => yp.isMuted() };
           upd();
           const iv = setInterval(() => { if(!alive()){ clearInterval(iv); try{ yp.destroy(); }catch(e){} return; } upd(); const nw = Date.now(); if(nw - ytSave > 3000){ ytSave = nw; try{ const d = A.dur(), c = A.time(); if(d && c > 3 && c < d - 5) localStorage.setItem('rv_pos_yt_' + v.yt, String(Math.floor(c))); else if(d && c >= d - 5) localStorage.removeItem('rv_pos_yt_' + v.yt); }catch(e){} } }, 250);
         },
-        onStateChange: e => {
+        onApiChange: e => noCC(e.target),
+        onStateChange: e => { if(e.data === 1) noCC(e.target);
           const st = e.data;
           /* UI bawaan YouTube (judul, logo, "Video lainnya", ikon link) hanya muncul saat video berhenti/siap: saat itu ditutup poster, saat berjalan poster dihilangkan sehingga hanya video yang terlihat */
           const hidePoster = () => { if(poster) poster.classList.add('hide'); yvt.classList.remove('cov'); };
