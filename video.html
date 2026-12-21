@@ -237,7 +237,7 @@ dialog .acts{margin-top:18px}
 
 /* ===== YouTube / error ===== */
 .vyt,.vyt iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
-.vyt iframe{pointer-events:none}.vyt.cov iframe{opacity:0}.vyt{overflow:hidden}.vyt.por::before,.vyt.por::after{content:'';position:absolute;top:0;bottom:0;width:var(--sm,0);background:#000;z-index:1;pointer-events:none}.vyt.por::before{left:0}.vyt.por::after{right:0}
+.vp #pfit{display:none!important}.vyt iframe{pointer-events:none}.vyt.cov iframe{opacity:0}.vyt{overflow:hidden}.vyt.por::before,.vyt.por::after{content:'';position:absolute;top:0;bottom:0;width:var(--sm,0);background:#000;z-index:1;pointer-events:none}.vyt.por::before{left:0}.vyt.por::after{right:0}
 .vqm{display:none;position:absolute;right:8px;bottom:8px;z-index:7;flex-direction:column;background:rgba(18,18,18,.96);border-radius:12px;padding:6px;max-height:78%;overflow:auto;box-shadow:0 6px 24px #000a}.vqm.open{display:flex}.vqm button{border:0;background:transparent;color:#fff;font:600 14px system-ui,sans-serif;padding:9px 18px;text-align:left;border-radius:8px;cursor:pointer;white-space:nowrap}.vqm button.on{color:var(--gold,#fbbf24)}.vqm button.on::after{content:' \2713'}
 .vp:not(.fsx) #pfit{display:none}.vp.fsx:not(.nofill) video{object-fit:cover}
 .vposter{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;transition:none}
@@ -533,7 +533,7 @@ function initPlayer(v){
   g('pmute').onclick = () => { if(!A) return; A.mute(!A.muted()); g('pmute').innerHTML = A.muted() ? SVG.mute : SVG.vol; };
   g('pfs').onclick = () => { fs ? exitFs() : enterFs(); };
   /* layar penuh: "Isi" = gambar memenuhi seluruh layar (kiri-kanan tidak ada hitam, tepi atas/bawah terpotong); "Pas" = gambar utuh */
-  let fill = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches); try{ const sf = localStorage.getItem('rv_fill'); if(sf !== null) fill = sf === '1'; }catch(e){}
+  let fill = true;
   const applyFill = () => { pl.classList.toggle('nofill', !fill); const b = g('pfit'); if(b) b.textContent = fill ? 'Isi' : 'Pas'; window.__fitYt && window.__fitYt(); };
   g('pfit').onclick = () => { fill = !fill; try{ localStorage.setItem('rv_fill', fill ? '1' : '0'); }catch(e){} applyFill(); wake(); };
   applyFill();
@@ -554,9 +554,9 @@ function initPlayer(v){
       /* resolusi: YouTube memilih kualitas dari UKURAN pemutar, jadi iframe dibuat seukuran resolusi pilihan lalu diskalakan ke kotak tampilan */
       const clampM = x => Math.max(0.2, Math.min(x, 6));
       if(por){
-        const m = qualH ? clampM((qualH / dpr) / (H * 9 / 16)) : 1;
-        f.style.cssText = 'position:absolute;inset:auto;border:0;background:#000;left:0;top:0;width:' + (W * m) + 'px;height:' + (H * m) + 'px;transform-origin:0 0;transform:scale(' + (1 / m) + ')';
-        yvt.style.setProperty('--sm', Math.max(0, (W - H * 9 / 16) / 2) + 'px');
+        const pf = pl.classList.contains('fsx'), pvw = pf ? Math.max(W, H * 9 / 16) : H * 9 / 16, pvh = pvw * 16 / 9, m = qualH ? clampM((qualH / dpr) / pvw) : 1;
+        f.style.cssText = 'position:absolute;inset:auto;border:0;background:#000;left:' + ((W - pvw) / 2) + 'px;top:' + ((H - pvh) / 2) + 'px;width:' + (pvw * m) + 'px;height:' + (pvh * m) + 'px;transform-origin:0 0;transform:scale(' + (1 / m) + ')';
+        yvt.style.setProperty('--sm', pf ? '0px' : Math.max(0, (W - H * 9 / 16) / 2) + 'px');
       } else {
         const fsx = pl.classList.contains('fsx') && !pl.classList.contains('nofill'), vw = fsx ? Math.max(W, H * 16 / 9) : Math.min(W, H * 16 / 9), vh = vw * 9 / 16, m = qualH ? clampM((qualH / dpr) / vh) : 1;
         f.style.cssText = 'position:absolute;inset:auto;border:0;background:#000;width:' + (vw * m) + 'px;height:' + (vh * m + 2 * PL) + 'px;left:' + ((W - vw) / 2) + 'px;top:' + ((H - vh) / 2 - PL / m) + 'px;transform-origin:0 0;transform:scale(' + (1 / m) + ')';
@@ -584,7 +584,7 @@ function initPlayer(v){
     const QL = {highres: '4320p', hd2160: '2160p', hd1440: '1440p', hd1080: '1080p', hd720: '720p', large: '480p', medium: '360p', small: '240p', tiny: '144p', default: 'Auto', auto: 'Auto'};
     const pq = g('pq'), pqm = g('pqm');
     const QH = {highres: 4320, hd2160: 2160, hd1440: 1440, hd1080: 1080, hd720: 720, large: 480, medium: 360, small: 240, tiny: 144};
-    let wantQ = 'default', fixTries = 0, qT = null;
+    let wantQ = 'default', fixTries = 0, qT = null, holdPause = false;
     const schedQ = ms => { clearTimeout(qT); qT = setTimeout(chkQ, ms); };
     /* cek kualitas yang benar-benar diputar; bila beda dari pilihan, muat ulang di posisi yang sama dengan kualitas yang diminta */
     let bestDone = false, bestTry = 0;
@@ -605,8 +605,10 @@ function initPlayer(v){
       schedQ(3000);
     }
     window.__chkQ = () => schedQ(1500);
-    const applyQ = q => {
+    const applyQ = (q, force) => {
       wantQ = q; fixTries = 0; qualH = QH[q] || 0; fitYt();
+      /* pilihan manual: setelah ukuran diubah, video dimuat ulang di detik yang sama supaya YouTube benar-benar memilih ulang resolusi (menurunkan resolusi tidak jalan bila hanya diganti saat berjalan) */
+      if(force && YP && A){ setTimeout(() => { try{ const t = A.time(); holdPause = !playing; YP.loadVideoById({videoId: v.yt, startSeconds: t, suggestedQuality: q}); }catch(e){ holdPause = false; } }, 200); }
       try{ if(YP){
         if(q === 'default'){ if(YP.setPlaybackQualityRange) YP.setPlaybackQualityRange('tiny', 'highres'); YP.setPlaybackQuality('default'); }
         else { if(YP.setPlaybackQualityRange) YP.setPlaybackQualityRange(q, q); YP.setPlaybackQuality(q); }
@@ -621,7 +623,7 @@ function initPlayer(v){
           pqm.innerHTML = l.map(q => '<button data-q="' + q + '" class="' + (q === curQ ? 'on' : '') + '">' + (QL[q] || q) + '</button>').join('');
         }
       };
-      pqm.onclick = e => { e.stopPropagation(); const b = e.target.closest('button'); if(!b) return; curQ = b.dataset.q; pq.textContent = QL[curQ] || curQ; pqm.classList.remove('open'); applyQ(curQ); };
+      pqm.onclick = e => { e.stopPropagation(); const b = e.target.closest('button'); if(!b) return; curQ = b.dataset.q; pq.textContent = QL[curQ] || curQ; pqm.classList.remove('open'); applyQ(curQ, true); };
       document.addEventListener('click', () => { if(pqm) pqm.classList.remove('open'); });
     }
     loadYT().then(() => {
@@ -641,9 +643,11 @@ function initPlayer(v){
           /* UI bawaan YouTube (judul, logo, "Video lainnya", ikon link) hanya muncul saat video berhenti/siap: saat itu ditutup poster, saat berjalan poster dihilangkan sehingga hanya video yang terlihat */
           const hidePoster = () => { if(poster) poster.classList.add('hide'); yvt.classList.remove('cov'); };
           const showPoster = () => { if(poster) poster.classList.remove('hide'); yvt.classList.add('cov'); };
+          if(st === 1 && holdPause){ holdPause = false; spin(false); try{ yp.pauseVideo(); }catch(e){} return; }
           if(st === 1){ setPlaying(true); spin(false); clearTimeout(hideT); hideT = setTimeout(hidePoster, 700); if(window.__chkQ) window.__chkQ(); }
           else if(st === 3){ spin(true); }
           else if(st === 0){ setPlaying(false); spin(false); clearTimeout(hideT); showPoster(); try{ yp.seekTo(0, true); yp.pauseVideo(); }catch(e){} }
+          else if(st === 2){ setPlaying(false); spin(false); clearTimeout(hideT); hidePoster(); }
           else { setPlaying(false); spin(false); clearTimeout(hideT); showPoster(); }
         },
         onPlaybackQualityChange: () => { if(window.__chkQ) window.__chkQ(); },
