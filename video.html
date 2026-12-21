@@ -611,7 +611,7 @@ function initPlayer(v){
       if(!alive()) return;
       let yp = null, hideT = null, ytSave = 0, started = false, covered = false, ended = false;
       /* akhir video: kartu rekomendasi/end-screen YouTube muncul di ~5+ detik terakhir. Sebelum itu gambar ditutup sampul sendiri (suara tetap jalan) supaya video murni tanpa rekomendasi */
-      const END_COVER = 8; const poster = g('pposter');
+      const poster = g('pposter');
       let ytPos = 0; try{ ytPos = +localStorage.getItem('rv_pos_yt_' + v.yt) || 0; }catch(e){}
       yp = new YT.Player('pyt', { videoId: v.yt, playerVars: { start: ytPos > 3 ? Math.floor(ytPos) : 0, controls: 0, playsinline: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0, cc_load_policy: 0 }, events: {
         onReady: () => {
@@ -619,7 +619,7 @@ function initPlayer(v){
           A = { play: () => yp.playVideo(), pause: () => yp.pauseVideo(), time: () => yp.getCurrentTime() || 0, dur: () => yp.getDuration() || 0,
                 seek: t => yp.seekTo(t, true), rate: r => yp.setPlaybackRate(r), mute: m => m ? yp.mute() : yp.unMute(), muted: () => yp.isMuted() };
           upd();
-          const iv = setInterval(() => { if(!alive()){ clearInterval(iv); try{ yp.destroy(); }catch(e){} return; } upd(); { const d = A.dur(), c = A.time(), z = Math.min(END_COVER, d / 3); if(d > 25 && d - c <= z){ if(!covered){ covered = true; if(poster) poster.classList.remove('hide'); yvt.classList.add('cov'); } } else if(covered){ covered = false; if(!ended && started){ if(poster) poster.classList.add('hide'); yvt.classList.remove('cov'); } } } const nw = Date.now(); if(nw - ytSave > 3000){ ytSave = nw; try{ const d = A.dur(), c = A.time(); if(d && c > 3 && c < d - 5) localStorage.setItem('rv_pos_yt_' + v.yt, String(Math.floor(c))); else if(d && c >= d - 5) localStorage.removeItem('rv_pos_yt_' + v.yt); }catch(e){} } }, 250);
+          const iv = setInterval(() => { if(!alive()){ clearInterval(iv); try{ yp.destroy(); }catch(e){} return; } upd(); const nw = Date.now(); if(nw - ytSave > 3000){ ytSave = nw; try{ const d = A.dur(), c = A.time(); if(d && c > 3 && c < d - 5) localStorage.setItem('rv_pos_yt_' + v.yt, String(Math.floor(c))); else if(d && c >= d - 5) localStorage.removeItem('rv_pos_yt_' + v.yt); }catch(e){} } }, 250);
         },
         onStateChange: e => {
           const st = e.data;
