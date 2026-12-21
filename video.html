@@ -472,6 +472,13 @@ function playerHtml(v){
   <div class="vctl"><input type="range" class="vseek" id="pseek" min="0" max="1000" value="0" step="1" aria-label="Geser posisi video">
    <div class="vrow"><button class="vb vplay" id="pplay" aria-label="Putar">${SVG.play}</button><button class="vb" id="pb10" aria-label="Mundur 10 detik">${SVG.back}</button><button class="vb" id="pf10" aria-label="Maju 10 detik">${SVG.fwd}</button><span class="vtime" id="ptime">0:00 / 0:00</span><span class="sp"></span><button class="vb vtxt" id="pspd" aria-label="Kecepatan">1x</button><button class="vb" id="pmute" aria-label="Suara">${SVG.vol}</button><button class="vb" id="pfs" aria-label="Layar penuh">${SVG.fs}</button></div></div>`;
 }
+function playerFallback(v){
+  const pl = $('player'); if(!pl || pl.dataset.fb) return; pl.dataset.fb = '1';
+  const vd = $('pv'); if(vd){ try{ vd.pause(); vd.removeAttribute('src'); vd.load(); }catch(e){} }
+  pl.className = 'player';
+  pl.innerHTML = `<iframe src="https://drive.google.com/file/d/${esc(v.fid)}/preview" allow="autoplay;fullscreen" allowfullscreen title="${esc(v.title)}"></iframe><div class="blk"><img src="RHN LOGO.jpg" alt="" onerror="this.replaceWith('RHN')"></div>`;
+  fitPlayer();
+}
 let ytApiP = null;
 function loadYT(){
   if(window.YT && YT.Player) return Promise.resolve();
@@ -562,8 +569,35 @@ function initPlayer(v){
         seek: t => { vd.currentTime = t; }, rate: r => { vd.playbackRate = r; }, mute: m => { vd.muted = m; }, muted: () => vd.muted };
   const cands = v.src ? [v.src] : [driveApi(v.fid), driveSrc(v.fid), driveAlt(v.fid)];
   let ci = 0, ok = false, timer = null, lastCode = 0;
+  const badKey = 'rv_bad_' + v.fid;
+  const recentBad = !v.src && (() => { try{ return Date.now() - (+localStorage.getItem(badKey) || 0) < 20 * 60 * 1000; }catch(e){ return false; } })();
   if(v.fid && !v.src) apiThumb(v.fid).then(u => { if(u && g('pv') === vd) vd.poster = u; });
+  /* Drive tidak bisa di-stream: unduh utuh lalu putar di pemutar sendiri */
+  let blobState = 0;
+  const viaBlob = async () => {
+    blobState = 1; clearTimeout(timer); spin(true);
+    const label = t => { const el = g('ptime'); if(el && alive()) el.textContent = t; };
+    try{
+      const res = await fetch(driveApi(v.fid));
+      if(!res.ok || !res.body) throw new Error(res.status);
+      const total = +res.headers.get('content-length') || 0, rd = res.body.getReader(), parts = [];
+      let got = 0;
+      for(;;){
+        const {done, value} = await rd.read();
+        if(!alive()){ rd.cancel(); return; }
+        if(done) break;
+        parts.push(value); got += value.length;
+        label('Memuat ' + (total ? Math.round(got / total * 100) + '%' : (got / 1048576).toFixed(1) + ' MB'));
+      }
+      if(window.__blobUrl) URL.revokeObjectURL(window.__blobUrl);
+      window.__blobUrl = URL.createObjectURL(new Blob(parts, {type: 'video/mp4'}));
+      clearTimeout(timer); blobState = 2; label('0:00 / 0:00'); spin(false);
+      vd.src = window.__blobUrl; vd.load();
+    }catch(e){ if(alive()) playerFallback(v); }
+  };
   const driveFail = async () => {
+    if(blobState === 1) return;
+    if(blobState === 2){ playerFallback(v); return; }
     spin(false); let msg = 'Video belum bisa diputar langsung dari Drive.', fix = '', det = '', auto = false;
     const lnk = (h, t) => `<a href="${h}" target="_blank" rel="noopener">${t}</a>`;
     try{
@@ -588,11 +622,12 @@ function initPlayer(v){
         else msg = 'Drive menolak: ' + (e.message || r.status);
       }
     }catch(err){ msg = 'Tidak ada koneksi ke Google Drive.'; det = String(err && err.message || err).slice(0, 120); }
-    if(auto) msg = 'Video ini tidak bisa diputar. Upload ulang sebagai MP4 (H.264 + AAC), atau coba lagi beberapa menit.';
+    if(auto){ viaBlob(); return; }
     const bx = g('pbox'); if(!bx) return;
     const old = bx.querySelector('.verr'); if(old) old.remove();
-    bx.insertAdjacentHTML('beforeend', `<div class="verr ov"><div class="vem">${msg}</div>${fix ? `<div class="vfx">${fix}</div>` : ''}${det ? `<div class="vdt">${esc(det)}</div>` : ''}<div class="veb"><button id="pretry">Coba lagi</button></div></div>`);
+    bx.insertAdjacentHTML('beforeend', `<div class="verr ov"><div class="vem">${msg}</div>${fix ? `<div class="vfx">${fix}</div>` : ''}${det ? `<div class="vdt">${esc(det)}</div>` : ''}<div class="veb"><button id="pretry">Coba lagi</button><button id="pdrv">Pemutar Drive</button></div></div>`);
     g('pretry').onclick = () => { const o = bx.querySelector('.verr'); if(o) o.remove(); ok = false; ci = 0; vd.src = cands[0]; vd.load(); spin(true); arm(); };
+    g('pdrv').onclick = () => playerFallback(v);
   };
   const arm = () => { clearTimeout(timer); timer = setTimeout(() => { if(!ok) next(); }, 15000); };
   const next = () => { clearTimeout(timer); ci++; if(ci < cands.length){ vd.src = cands[ci]; vd.load(); arm(); } else if(v.src){ showErr(); } else { driveFail(); } };
@@ -604,6 +639,7 @@ function initPlayer(v){
   vd.addEventListener('waiting', () => spin(true));
   ['playing', 'canplay', 'pause', 'seeked'].forEach(e => vd.addEventListener(e, () => spin(false)));
   vd.addEventListener('click', tapVid);
+  
   vd.src = cands[0]; arm();
 }
 function watch(id){
