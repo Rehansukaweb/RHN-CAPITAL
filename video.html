@@ -497,45 +497,58 @@ async function clearDriveCache(fid){
   try{ const m = await idb('meta', 'readonly', s => s.get(fid)); await idb('meta', 'readwrite', s => s.delete(fid));
     if(m && m.n) for(let i = 0; i < m.n; i++) await idb('chunks', 'readwrite', s => s.delete(fid + ':' + i)); }catch(e){}
 }
-async function getDriveBlob(fid, onProg, alive){
-  const CH = 4 * 1024 * 1024, MAX = 450 * 1024 * 1024;
+async function getDriveBlob(fid, onProg, alive, onStat){
+  const CH = 2 * 1024 * 1024, MAX = 450 * 1024 * 1024, PAR = 3;
   let useDb = true, meta = null; const mem = {};
   try{ meta = await idb('meta', 'readonly', s => s.get(fid)); }catch(e){ useDb = false; }
-  const getC = i => useDb ? idb('chunks', 'readonly', s => s.get(fid + ':' + i)) : Promise.resolve(mem[i]);
-  const putC = (i, b) => useDb ? idb('chunks', 'readwrite', s => s.put(b, fid + ':' + i)) : (mem[i] = b, Promise.resolve());
+  const getC = i => mem[i] ? Promise.resolve(mem[i]) : (useDb ? idb('chunks', 'readonly', s => s.get(fid + ':' + i)).catch(() => undefined) : Promise.resolve(undefined));
+  const putC = (i, b) => { mem[i] = b; return useDb ? idb('chunks', 'readwrite', s => s.put(b, fid + ':' + i)).catch(() => {}) : Promise.resolve(); };
   const putM = m => useDb ? idb('meta', 'readwrite', s => s.put(m, fid)).catch(() => {}) : Promise.resolve();
   const assemble = async n => { const a = []; for(let i = 0; i < n; i++){ const c = await getC(i); if(!c) return null; a.push(c); } return new Blob(a, {type: 'video/mp4'}); };
-  let size = 0, n = 0, have = 0;
-  if(meta && meta.size && meta.n){ size = meta.size; n = meta.n; have = meta.have || 0;
-    if(meta.done){ const bl = await assemble(n); if(bl){ onProg(1, size); return bl; } size = 0; n = 0; have = 0; } }
-  for(let i = have; ; i++){
-    if(n && i >= n) break;
-    let buf = null, whole = false;
-    for(let t = 0; t < 10 && !buf; t++){
+  const fetchChunk = async i => {
+    let last = '';
+    for(let t = 0; t < 5; t++){
       if(!alive()) throw new Error('gone');
       try{
         const a = i * CH, r = await fetch(driveApi(fid), {headers: {Range: 'bytes=' + a + '-' + (a + CH - 1)}});
-        if(!r.ok) throw new Error('http ' + r.status);
-        if(r.status === 200){ if(+r.headers.get('content-length') > MAX) throw new Error('big'); buf = await r.arrayBuffer(); whole = true; }
-        else {
-          if(!size){ const m = (r.headers.get('content-range') || '').match(/\/(\d+)$/); if(!m) throw new Error('nosize'); size = +m[1]; if(size > MAX) throw new Error('big'); n = Math.ceil(size / CH); }
-          buf = await r.arrayBuffer();
+        if(!r.ok){
+          let reason = ''; try{ const j = await r.json(), e = j.error || {}; reason = (e.errors && e.errors[0] && e.errors[0].reason) || e.message || ''; }catch(e){}
+          const err = new Error('http ' + r.status + (reason ? ' ' + reason : '')); err.fatal = r.status >= 400 && r.status < 500 && r.status !== 429 && r.status !== 408; throw err;
         }
+        if(r.status === 200){ if(+r.headers.get('content-length') > MAX) throw Object.assign(new Error('big'), {fatal: true}); return {buf: await r.arrayBuffer(), whole: true}; }
+        const m = (r.headers.get('content-range') || '').match(/\/(\d+)$/);
+        return {buf: await r.arrayBuffer(), total: m ? +m[1] : 0};
       }catch(e){
-        if(e.message === 'big') throw e;
-        if(!alive()) throw new Error('gone');
-        if(navigator.onLine === false) await Promise.race([new Promise(r => addEventListener('online', r, {once: true})), sleep(10000)]);
-        else await sleep(Math.min(800 * Math.pow(2, t), 8000));
+        if(e.fatal || e.message === 'gone') throw e;
+        last = e.message; onStat && onStat('Jaringan lambat, mencoba lagi (' + (t + 1) + '/5)...');
+        if(navigator.onLine === false) await Promise.race([new Promise(r => addEventListener('online', r, {once: true})), sleep(8000)]);
+        else await sleep(Math.min(500 * Math.pow(2, t), 3000));
       }
     }
-    if(!buf) throw new Error('fail');
-    if(whole){ size = buf.byteLength; n = 1; i = 0; }
-    await putC(i, buf); have = i + 1;
-    await putM({size: size, n: n, have: have, done: have >= n});
-    onProg(have / n, size);
-    if(have >= n) break;
+    throw new Error('Gagal mengunduh: ' + last);
+  };
+  let size = 0, n = 0, have = 0;
+  if(meta && meta.size && meta.n){ size = meta.size; n = meta.n; have = meta.have || 0;
+    if(meta.done){ const bl = await assemble(n); if(bl){ onProg(1, size, n); return bl; } size = 0; n = 0; have = 0; } }
+  if(!n){
+    const f = await fetchChunk(0);
+    if(f.whole){ size = f.buf.byteLength; n = 1; }
+    else { if(!f.total) throw new Error('Ukuran file tidak terbaca'); size = f.total; if(size > MAX) throw Object.assign(new Error('big'), {fatal: true}); n = Math.ceil(size / CH); }
+    await putC(0, f.buf); have = 1; await putM({size: size, n: n, have: 1, done: n <= 1}); onProg(have / n, size, have, () => assemble(have));
   }
-  const bl = await assemble(n); if(!bl) throw new Error('fail');
+  let nxt = have, contig = have, bad = false; const fin = new Set();
+  const worker = async () => {
+    while(!bad){
+      if(!alive()) throw new Error('gone');
+      const i = nxt++; if(i >= n) return;
+      let r; try{ r = await fetchChunk(i); }catch(e){ bad = true; throw e; }
+      await putC(i, r.buf); fin.add(i);
+      while(fin.has(contig)){ fin.delete(contig); contig++; }
+      const c = contig; putM({size: size, n: n, have: c, done: c >= n}); onProg(c / n, size, c, () => assemble(c));
+    }
+  };
+  await Promise.all(Array.from({length: PAR}, worker));
+  const bl = await assemble(n); if(!bl) throw new Error('Cache rusak');
   return bl;
 }
 function initPlayer(v){
@@ -622,11 +635,12 @@ function initPlayer(v){
         pause: () => { wantPlay = false; if(ready) vd.pause(); else { setPlaying(false); spin(false); } }, time: () => vd.currentTime || 0, dur: () => vd.duration || 0,
         seek: t => { vd.currentTime = t; }, rate: r => { vd.playbackRate = r; }, mute: m => { vd.muted = m; }, muted: () => vd.muted };
   const cands = v.src ? [v.src] : [driveApi(v.fid), driveSrc(v.fid), driveAlt(v.fid)];
-  let ci = 0, round = 0, blobTried = false, ok = false, timer = null, lastCode = 0, retried = false;
+  let ci = 0, round = 0, blobTried = false, ok = false, timer = null, lastCode = 0, retried = false, partial = false, swapT = -1, lastT = 0, det0 = '';
   const srcOf = i => cands[i] + (round ? (cands[i].indexOf('?') < 0 ? '?' : '&') + '_r=' + Date.now() : '');
   if(v.fid && !v.src) apiThumb(v.fid).then(u => { if(u && g('pv') === vd) vd.poster = u; });
   const driveFail = async () => {
     spin(false); let msg = 'Video belum bisa diputar langsung dari Drive.', fix = '', det = '';
+    if(det0){ msg = 'Video belum bisa disiapkan.'; }
     const lnk = (h, t) => `<a href="${h}" target="_blank" rel="noopener">${t}</a>`;
     try{
       const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(v.fid)}?fields=id,mimeType,size&supportsAllDrives=true&key=${encodeURIComponent(FB_KEY)}`);
@@ -649,6 +663,7 @@ function initPlayer(v){
         else msg = 'Drive menolak: ' + (e.message || r.status);
       }
     }catch(err){ msg = 'Tidak ada koneksi ke Google Drive.'; det = String(err && err.message || err).slice(0, 120); }
+    if(det0 && !det) det = det0;
     const bx = g('pbox'); if(!bx) return;
     const old = bx.querySelector('.verr'); if(old) old.remove();
     bx.insertAdjacentHTML('beforeend', `<div class="verr ov"><div class="vem">${msg}</div>${fix ? `<div class="vfx">${fix}</div>` : ''}${det ? `<div class="vdt">${esc(det)}</div>` : ''}<div class="veb"><button id="pretry">Coba lagi</button></div></div>`);
@@ -674,17 +689,19 @@ function initPlayer(v){
   };
   vd.addEventListener('error', () => {
     lastCode = vd.error ? vd.error.code : 0;
+    if(mode === 'blob' && partial){ partial = false; if(ready) spin(true); return; }
     if(mode === 'blob' && !ready){ clearDriveCache(v.fid).then(() => { if(!retried){ retried = true; startPrep(); } else driveFail(); }); return; }
     if(!ok) next(); else spin(false);
   });
   vd.addEventListener('loadedmetadata', () => {
     ok = true; ready = true; clearTimeout(timer); upd();
+    if(swapT >= 0){ try{ vd.currentTime = swapT; }catch(e){} swapT = -1; resumed = true; }
     if(!resumed){ resumed = true; const p = getPos(); if(p > 0 && vd.duration && p < vd.duration - 5){ try{ vd.currentTime = p; }catch(e){} } }
     if(wantPlay) vd.play().catch(() => {}); else spin(false);
   });
   vd.addEventListener('progress', () => { if(!ok && mode === 'direct') arm(); });
-  vd.addEventListener('timeupdate', () => { upd(); const n = Date.now(); if(n - lastSave > 3000){ lastSave = n; savePos(); } }); vd.addEventListener('durationchange', upd);
-  vd.addEventListener('play', () => { setPlaying(true); if(!ok && mode === 'direct'){ spin(true); arm(); } }); vd.addEventListener('pause', () => { setPlaying(false); savePos(); }); vd.addEventListener('ended', () => { setPlaying(false); savePos(); });
+  vd.addEventListener('timeupdate', () => { lastT = vd.currentTime || 0; upd(); const n = Date.now(); if(n - lastSave > 3000){ lastSave = n; savePos(); } }); vd.addEventListener('durationchange', upd);
+  vd.addEventListener('play', () => { setPlaying(true); if(!ok && mode === 'direct'){ spin(true); arm(); } }); vd.addEventListener('pause', () => { if(partial && vd.ended) return; setPlaying(false); savePos(); }); vd.addEventListener('ended', () => { if(partial){ spin(true); return; } setPlaying(false); savePos(); });
   vd.addEventListener('waiting', () => spin(true));
   ['playing', 'canplay', 'pause', 'seeked'].forEach(e => vd.addEventListener(e, () => spin(false)));
   vd.addEventListener('click', tapVid);
@@ -693,17 +710,28 @@ function initPlayer(v){
     const old = bx.querySelector('.verr'); if(old) old.remove();
     let pr = g('pprep'); if(!pr){ pr = document.createElement('div'); pr.className = 'vprep'; pr.id = 'pprep'; pr.innerHTML = '<span></span><i></i>'; bx.appendChild(pr); }
     const tx = pr.querySelector('span'), bar = pr.querySelector('i');
-    tx.textContent = 'Menyiapkan video...'; bar.style.width = '0'; pr.style.display = ''; spin(true);
+    det0 = ''; pr.style.cssText = ''; tx.style.display = ''; bar.style.marginTop = '';
+    tx.textContent = 'Menyiapkan video...'; bar.style.width = '0'; spin(!ready);
+    let triedPartial = false;
+    const tryPartial = async build => {
+      try{ const bl = await build(); if(!bl || ready || !alive() || partial) return; partial = true; vd.src = URL.createObjectURL(bl); vd.load(); }catch(e){}
+    };
     try{
-      const blob = await getDriveBlob(v.fid, (p, size) => { if(!alive()) return; const pc = Math.min(100, Math.round(p * 100)); tx.textContent = pc >= 100 ? 'Memuat...' : 'Menyiapkan video ' + pc + '% (' + Math.round(size * p / 1048576) + ' / ' + Math.round(size / 1048576) + ' MB), bisa ditonton setelah selesai; hanya sekali, berikutnya instan'; bar.style.width = pc + '%'; }, alive);
+      const blob = await getDriveBlob(v.fid, (p, size, count, build) => {
+        if(!alive()) return; const pc = Math.min(100, Math.round(p * 100)); bar.style.width = pc + '%';
+        if(ready){ tx.style.display = 'none'; pr.style.background = 'transparent'; pr.style.padding = '0'; bar.style.marginTop = '0'; }
+        else tx.textContent = 'Menyiapkan video ' + pc + '% (' + Math.round(size * p / 1048576) + ' / ' + Math.round(size / 1048576) + ' MB). Hanya sekali, berikutnya instan';
+        if(!triedPartial && !ready && build && p < 0.9 && count >= 3){ triedPartial = true; tryPartial(build); }
+      }, alive, m => { if(!ready) tx.textContent = m; });
       if(!alive()) return;
       pr.style.display = 'none';
+      swapT = lastT > 1 ? lastT : -1; partial = false;
       vd.src = URL.createObjectURL(blob); vd.load();
     }catch(e){
       if(!alive() || e.message === 'gone') return;
       pr.style.display = 'none';
-      if(e.message === 'big'){ mode = 'direct'; vd.src = cands[0]; arm(); return; }
-      spin(false); driveFail();
+      if(e.message === 'big'){ mode = 'direct'; partial = false; vd.src = cands[0]; arm(); return; }
+      spin(false); det0 = e.message; driveFail();
     }
   };
   if(mode === 'direct'){ vd.src = cands[0]; arm(); } else startPrep();
