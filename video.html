@@ -262,7 +262,8 @@ html.fslock,html.fslock body{overflow:hidden!important;overscroll-behavior:none}
 .vp.fsx .blk{top:8px;right:12px;width:clamp(36px,7%,56px)}
 
 .vbox.tt .vyt iframe{background:#000}
-@media(max-width:700px){.vbox.tt{aspect-ratio:4/5}}
+
+.vp.nativectl .vctl{display:none}
 </style>
 </head>
 <body>
@@ -544,7 +545,7 @@ function initPlayer(v){
   window.__fsFit = fitFs; window.__fsExit = () => exitFs(true);
   const tapVid = () => { if(fs && pl.classList.contains('idle')){ wake(); } else { toggle(); if(fs) wake(); } };
   const openUrl = v.src || (v.yt ? 'https://youtu.be/' + v.yt : 'https://drive.google.com/file/d/' + v.fid + '/view');
-  const showErr = () => { const bx = g('pbox'); if(bx) bx.innerHTML = `<div class="verr">Video tidak bisa diputar di sini.<br><a href="${esc(openUrl)}" target="_blank" rel="noopener">Buka di tab baru</a></div>`; };
+  const showErr = det => { const bx = g('pbox'); if(bx){ bx.innerHTML = `<div class="verr"><div class="vem">Video tidak bisa diputar di sini.</div>${det ? `<div class="vdt">${esc(String(det))}</div>` : ''}<div class="veb"><button id="pretry2" style="background:var(--gold);color:#111">Coba lagi</button><a href="${esc(openUrl)}" target="_blank" rel="noopener" style="align-self:center">Buka di tab baru</a></div></div>`; const rb = g('pretry2'); if(rb) rb.onclick = () => { wSig = null; wPsig = null; render(); }; } };
 
   g('pplay').onclick = toggle;
   g('pb10').onclick = () => { if(A) A.seek(Math.max(0, A.time() - 10)); };
@@ -560,7 +561,7 @@ function initPlayer(v){
 
   if(v.tt){
     /* ===== TikTok (pemutar resmi TikTok, kontrol bawaannya disembunyikan; kontrol memakai bar kita) ===== */
-    const ifr = g('ptt'); let cur = 0, dur = 0, muted = false, ready = false;
+    const ifr = g('ptt'); let cur = 0, dur = 0, muted = false, ready = false, got = false;
     const post = (type, value) => { try{ const m = {type, 'x-tiktok-player': true}; if(value !== undefined) m.value = value; ifr.contentWindow.postMessage(m, '*'); }catch(e){} };
     A = { play: () => post('play'), pause: () => post('pause'), time: () => cur, dur: () => dur,
           seek: t => { cur = t; post('seekTo', t); }, rate: () => {}, mute: m => { muted = !!m; post(m ? 'mute' : 'unMute'); }, muted: () => muted };
@@ -570,14 +571,17 @@ function initPlayer(v){
       if(!alive()){ window.removeEventListener('message', onMsg); return; }
       if(!ifr || e.source !== ifr.contentWindow) return;
       const d = e.data; if(!d || !d['x-tiktok-player']) return;
-      if(d.type === 'onPlayerReady'){ ready = true; clearTimeout(tReady); }
+      got = true; clearTimeout(tReady);
+      if(d.type === 'onPlayerReady'){ ready = true; }
       else if(d.type === 'onStateChange'){ const st = d.value; if(st === 1){ setPlaying(true); spin(false); } else if(st === 3){ spin(true); } else if(st === 0){ setPlaying(false); spin(false); post('seekTo', 0); post('pause'); } else { setPlaying(false); spin(false); } }
       else if(d.type === 'onCurrentTime' && d.value){ cur = d.value.currentTime || 0; dur = d.value.duration || dur; upd(); }
       else if(d.type === 'onMute'){ muted = !!d.value; g('pmute').innerHTML = muted ? SVG.mute : SVG.vol; }
-      else if(d.type === 'onError'){ showErr(); }
+      else if(d.type === 'onError'){ showErr(JSON.stringify(d.value || '').slice(0, 140)); }
     };
     window.addEventListener('message', onMsg);
-    const tReady = setTimeout(() => { if(!ready) showErr(); }, 15000);
+    const goNative = () => { if(pl.dataset.native) return; pl.dataset.native = '1'; pl.classList.add('nativectl'); const t = g('ptap'); if(t) t.remove();
+      ifr.src = `https://www.tiktok.com/player/v1/${encodeURIComponent(v.tt)}?controls=1&autoplay=0&description=0&music_info=0&rel=0`; };
+    const tReady = setTimeout(() => { if(!got) goNative(); }, 10000);
     return;
   }
   if(v.yt){
