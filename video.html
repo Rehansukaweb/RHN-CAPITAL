@@ -553,7 +553,9 @@ function initPlayer(v){
   g('pf10').onclick = () => { if(A) A.seek(Math.min(A.dur() || 1e9, A.time() + 10)); };
   const sp = [1, 1.25, 1.5, 2, 0.75]; let si = 0;
   g('pspd').onclick = () => { if(!A) return; si = (si + 1) % sp.length; A.rate(sp[si]); g('pspd').textContent = sp[si] + 'x'; };
-  g('pmute').onclick = () => { if(!A) return; A.mute(!A.muted()); g('pmute').innerHTML = A.muted() ? SVG.mute : SVG.vol; };
+  const muIcon = m => { const b = g('pmute'); if(b){ b.dataset.m = m ? '1' : ''; b.innerHTML = m ? SVG.mute : SVG.vol; } };
+  g('pmute').onclick = () => { if(!A) return; const m = !g('pmute').dataset.m; A.mute(m); muIcon(m); };
+  window.__muIcon = muIcon;
   g('pfs').onclick = () => { fs ? exitFs() : enterFs(); };
   /* layar penuh: "Isi" = gambar memenuhi seluruh layar (kiri-kanan tidak ada hitam, tepi atas/bawah terpotong); "Pas" = gambar utuh */
   let fill = true;
@@ -624,7 +626,7 @@ function initPlayer(v){
           const iv = setInterval(() => { if(!alive()){ clearInterval(iv); try{ yp.destroy(); }catch(e){} return; } upd(); const nw = Date.now(); if(nw - ytSave > 3000){ ytSave = nw; try{ const d = A.dur(), c = A.time(); if(d && c > 3 && c < d - 5) localStorage.setItem('rv_pos_yt_' + v.yt, String(Math.floor(c))); else if(d && c >= d - 5) localStorage.removeItem('rv_pos_yt_' + v.yt); }catch(e){} } }, 250);
         },
         onApiChange: e => noCC(e.target),
-        onStateChange: e => { if(e.data === 1) noCC(e.target);
+        onStateChange: e => { if(e.data === 1){ noCC(e.target); window.__muIcon && window.__muIcon(e.target.isMuted()); }
           const st = e.data;
           /* UI bawaan YouTube (judul, logo, "Video lainnya", ikon link) hanya muncul saat video berhenti/siap: saat itu ditutup poster, saat berjalan poster dihilangkan sehingga hanya video yang terlihat */
           const hidePoster = () => { if(poster) poster.classList.add('hide'); yvt.classList.remove('cov'); };
