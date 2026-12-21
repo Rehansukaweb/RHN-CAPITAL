@@ -486,7 +486,7 @@ function playerHtml(v){
   const poster = yt ? `https://i.ytimg.com/vi/${v.yt}/maxresdefault.jpg` : (thSrc(v)[0] || '');
   const ttSrc = tt ? `https://www.tiktok.com/player/v1/${encodeURIComponent(v.tt)}?controls=0&description=0&music_info=0&rel=0&loop=0&autoplay=0&closed_caption=0&native_context_menu=0&progress_bar=0&play_button=0&volume_control=0&fullscreen_button=0&timestamp=0` : '';
   const media = tt
-    ? `<div class="vyt"><iframe id="ptt" src="${esc(ttSrc)}" allow="autoplay; fullscreen" allowfullscreen title="${esc(v.title)}"></iframe></div><div class="vtap" id="ptap"></div>`
+    ? `<div class="vyt"><iframe id="ptt" src="${esc(ttSrc)}" allow="autoplay; fullscreen" allowfullscreen title="${esc(v.title)}"></iframe></div><img class="vposter" id="pposter" alt="" referrerpolicy="no-referrer" style="display:none"><div class="vtap" id="ptap"></div>`
     : yt
     ? `<div class="vyt"><div id="pyt"></div></div><img class="vposter" id="pposter" src="${esc(poster)}" alt="" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='https://i.ytimg.com/vi/${esc(v.yt)}/mqdefault.jpg'"><div class="vtap" id="ptap"></div>`
     : `<video id="pv" playsinline webkit-playsinline preload="metadata"${poster ? ` poster="${esc(poster)}"` : ''}></video>`;
@@ -561,9 +561,9 @@ function initPlayer(v){
 
   if(v.tt){
     /* ===== TikTok (pemutar resmi TikTok, kontrol bawaannya disembunyikan; kontrol memakai bar kita) ===== */
-    const ifr = g('ptt'); let cur = 0, dur = 0, muted = false, ready = false, got = false;
+    const ifr = g('ptt'); let cur = 0, dur = 0, muted = false, ready = false, got = false, lastCT = 0;
     const post = (type, value) => { try{ const m = {type, 'x-tiktok-player': true}; if(value !== undefined) m.value = value; ifr.contentWindow.postMessage(m, '*'); }catch(e){} };
-    A = { play: () => post('play'), pause: () => post('pause'), time: () => cur, dur: () => dur,
+    A = { play: () => { post('play'); if(!got){ clearTimeout(tPlay); tPlay = setTimeout(() => { if(!got) goNative(); }, 6000); } }, pause: () => post('pause'), time: () => cur, dur: () => dur,
           seek: t => { cur = t; post('seekTo', t); }, rate: () => {}, mute: m => { muted = !!m; post(m ? 'mute' : 'unMute'); }, muted: () => muted };
     g('pspd').style.display = 'none';
     g('ptap').onclick = tapVid;
@@ -571,17 +571,23 @@ function initPlayer(v){
       if(!alive()){ window.removeEventListener('message', onMsg); return; }
       if(!ifr || e.source !== ifr.contentWindow) return;
       const d = e.data; if(!d || !d['x-tiktok-player']) return;
-      got = true; clearTimeout(tReady);
+      got = true; clearTimeout(tPlay); lastCT = lastCT;
       if(d.type === 'onPlayerReady'){ ready = true; }
-      else if(d.type === 'onStateChange'){ const st = d.value; if(st === 1){ setPlaying(true); spin(false); } else if(st === 3){ spin(true); } else if(st === 0){ setPlaying(false); spin(false); post('seekTo', 0); post('pause'); } else { setPlaying(false); spin(false); } }
-      else if(d.type === 'onCurrentTime' && d.value){ cur = d.value.currentTime || 0; dur = d.value.duration || dur; upd(); }
+      else if(d.type === 'onStateChange'){ const st = d.value; if(st === 1){ setPlaying(true); spin(false); if(pst) pst.style.display = 'none'; } else if(st === 3){ spin(true); } else if(st === 0){ setPlaying(false); spin(false); post('seekTo', 0); post('pause'); } else { setPlaying(false); spin(false); } }
+      else if(d.type === 'onCurrentTime' && d.value){ cur = d.value.currentTime || 0; dur = d.value.duration || dur; lastCT = Date.now(); upd(); }
       else if(d.type === 'onMute'){ muted = !!d.value; g('pmute').innerHTML = muted ? SVG.mute : SVG.vol; }
       else if(d.type === 'onError'){ showErr(JSON.stringify(d.value || '').slice(0, 140)); }
     };
     window.addEventListener('message', onMsg);
     const goNative = () => { if(pl.dataset.native) return; pl.dataset.native = '1'; pl.classList.add('nativectl'); const t = g('ptap'); if(t) t.remove();
       ifr.src = `https://www.tiktok.com/player/v1/${encodeURIComponent(v.tt)}?controls=1&autoplay=0&description=0&music_info=0&rel=0`; };
-    const tReady = setTimeout(() => { if(!got) goNative(); }, 10000);
+    let tPlay = null;
+    /* poster: thumbnail TikTok */
+    const pst = g('pposter');
+    const showPoster = u => { if(pst && u){ pst.onload = () => { if(!playing) pst.style.display = ''; }; pst.src = u; } };
+    if(v.thumb) showPoster(v.thumb); else if(v.ttu) ttOembed(v.ttu).then(j => { if(j && j.thumbnail_url) showPoster(j.thumbnail_url); });
+    /* jam cadangan bila TikTok tidak mengirim waktu */
+    const ci2 = setInterval(() => { if(!alive()){ clearInterval(ci2); return; } if(playing && Date.now() - lastCT > 1500){ cur += 0.5; upd(); } }, 500);
     return;
   }
   if(v.yt){
