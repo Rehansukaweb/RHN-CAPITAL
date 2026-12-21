@@ -546,7 +546,9 @@ function initPlayer(v){
     /* ===== YouTube: tampilan bawaan YouTube disembunyikan, semua kontrol memakai bar di bawah ===== */
     g('ptap').onclick = tapVid;
     /* ===== sembunyikan UI YouTube: video landscape = iframe dibuat lebih tinggi lalu bagian atas/bawah (judul, logo, "Video lainnya", ikon link) terpotong; video vertikal = sisi kiri/kanan ditutup hitam ===== */
-    const ybox = g('pbox'), yvt = ybox.querySelector('.vyt'); let por = false, qualH = 0;
+    const ybox = g('pbox'), yvt = ybox.querySelector('.vyt'); let por = false, qualH = 0, ytPaused = false, boostedNow = false;
+    /* ikon play bawaan YouTube ikut diperbesar saat iframe kecil (resolusi rendah). Saat jeda iframe dibesarkan min. 1.5x supaya ikonnya kecil */
+    const bm = x => x;
     const fitYt = () => {
       const f = yvt.querySelector('iframe'); if(!f) return;
       const W = ybox.clientWidth, H = ybox.clientHeight; if(!W || !H) return;
@@ -554,11 +556,11 @@ function initPlayer(v){
       /* resolusi: YouTube memilih kualitas dari UKURAN pemutar, jadi iframe dibuat seukuran resolusi pilihan lalu diskalakan ke kotak tampilan */
       const clampM = x => Math.max(0.2, Math.min(x, 6));
       if(por){
-        const pf = pl.classList.contains('fsx'), pvw = pf ? Math.max(W, H * 9 / 16) : H * 9 / 16, pvh = pvw * 16 / 9, m = qualH ? clampM((qualH / dpr) / pvw) : 1;
+        const pf = pl.classList.contains('fsx'), pvw = pf ? Math.max(W, H * 9 / 16) : H * 9 / 16, pvh = pvw * 16 / 9, m = bm(qualH ? clampM((qualH / dpr) / pvw) : 1);
         f.style.cssText = 'position:absolute;inset:auto;border:0;background:#000;left:' + ((W - pvw) / 2) + 'px;top:' + ((H - pvh) / 2) + 'px;width:' + (pvw * m) + 'px;height:' + (pvh * m) + 'px;transform-origin:0 0;transform:scale(' + (1 / m) + ')';
         yvt.style.setProperty('--sm', pf ? '0px' : Math.max(0, (W - H * 9 / 16) / 2) + 'px');
       } else {
-        const fsx = pl.classList.contains('fsx') && !pl.classList.contains('nofill'), vw = fsx ? Math.max(W, H * 16 / 9) : Math.min(W, H * 16 / 9), vh = vw * 9 / 16, m = qualH ? clampM((qualH / dpr) / vh) : 1;
+        const fsx = pl.classList.contains('fsx') && !pl.classList.contains('nofill'), vw = fsx ? Math.max(W, H * 16 / 9) : Math.min(W, H * 16 / 9), vh = vw * 9 / 16, m = bm(qualH ? clampM((qualH / dpr) / vh) : 1);
         f.style.cssText = 'position:absolute;inset:auto;border:0;background:#000;width:' + (vw * m) + 'px;height:' + (vh * m + 2 * PL) + 'px;left:' + ((W - vw) / 2) + 'px;top:' + ((H - vh) / 2 - PL / m) + 'px;transform-origin:0 0;transform:scale(' + (1 / m) + ')';
       }
     };
@@ -604,7 +606,7 @@ function initPlayer(v){
       try{ const t = A ? A.time() : 0; YP.loadVideoById({videoId: v.yt, startSeconds: t, suggestedQuality: wantQ}); if(YP.setPlaybackQualityRange) YP.setPlaybackQualityRange(wantQ, wantQ); }catch(e){}
       schedQ(3000);
     }
-    window.__chkQ = () => schedQ(1500);
+    window.__chkQ = () => { if(!bestDone) schedQ(1500); };
     const applyQ = (q, force) => {
       wantQ = q; fixTries = 0; qualH = QH[q] || 0; fitYt();
       /* pilihan manual: setelah ukuran diubah, video dimuat ulang di detik yang sama supaya YouTube benar-benar memilih ulang resolusi (menurunkan resolusi tidak jalan bila hanya diganti saat berjalan) */
@@ -628,7 +630,7 @@ function initPlayer(v){
     }
     loadYT().then(() => {
       if(!alive()) return;
-      let yp = null, hideT = null, ytSave = 0; const poster = g('pposter');
+      let yp = null, hideT = null, ytSave = 0, started = false; const poster = g('pposter');
       let ytPos = 0; try{ ytPos = +localStorage.getItem('rv_pos_yt_' + v.yt) || 0; }catch(e){}
       yp = new YT.Player('pyt', { videoId: v.yt, playerVars: { start: ytPos > 3 ? Math.floor(ytPos) : 0, controls: 0, playsinline: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0, cc_load_policy: 0 }, events: {
         onReady: () => {
@@ -644,11 +646,11 @@ function initPlayer(v){
           const hidePoster = () => { if(poster) poster.classList.add('hide'); yvt.classList.remove('cov'); };
           const showPoster = () => { if(poster) poster.classList.remove('hide'); yvt.classList.add('cov'); };
           if(st === 1 && holdPause){ holdPause = false; spin(false); try{ yp.pauseVideo(); }catch(e){} return; }
-          if(st === 1){ setPlaying(true); spin(false); clearTimeout(hideT); hideT = setTimeout(hidePoster, 700); if(window.__chkQ) window.__chkQ(); }
+          if(st === 1){ setPlaying(true); spin(false); clearTimeout(hideT); hideT = setTimeout(hidePoster, started ? 0 : 700); started = true; if(window.__chkQ) window.__chkQ(); }
           else if(st === 3){ spin(true); }
           else if(st === 0){ setPlaying(false); spin(false); clearTimeout(hideT); showPoster(); try{ yp.seekTo(0, true); yp.pauseVideo(); }catch(e){} }
           else if(st === 2){ setPlaying(false); spin(false); clearTimeout(hideT); hidePoster(); }
-          else { setPlaying(false); spin(false); clearTimeout(hideT); showPoster(); }
+          else { setPlaying(false); spin(false); clearTimeout(hideT); if(!started) showPoster(); }
         },
         onPlaybackQualityChange: () => { if(window.__chkQ) window.__chkQ(); },
         onError: showErr
