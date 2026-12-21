@@ -602,7 +602,7 @@ function initPlayer(v){
     g('ptap').onclick = tapVid;
     loadYT().then(() => {
       if(!alive()) return;
-      let yp = null; const poster = g('pposter');
+      let yp = null, hideT = null; const poster = g('pposter');
       yp = new YT.Player('pyt', { videoId: v.yt, playerVars: { controls: 0, playsinline: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0, cc_load_policy: 0 }, events: {
         onReady: () => {
           A = { play: () => yp.playVideo(), pause: () => yp.pauseVideo(), time: () => yp.getCurrentTime() || 0, dur: () => yp.getDuration() || 0,
@@ -612,10 +612,11 @@ function initPlayer(v){
         },
         onStateChange: e => {
           const st = e.data;
-          if(st === 1){ setPlaying(true); spin(false); if(poster) poster.classList.add('hide'); }
+          /* UI bawaan YouTube (judul, logo, "Video lainnya", ikon link) hanya muncul saat video berhenti/siap: saat itu ditutup poster, saat berjalan poster dihilangkan sehingga hanya video yang terlihat */
+          if(st === 1){ setPlaying(true); spin(false); clearTimeout(hideT); hideT = setTimeout(() => { if(poster) poster.classList.add('hide'); }, 700); }
           else if(st === 3){ spin(true); }
-          else if(st === 0){ setPlaying(false); spin(false); try{ yp.seekTo(0, true); yp.pauseVideo(); }catch(e){} }
-          else { setPlaying(false); spin(false); }
+          else if(st === 0){ setPlaying(false); spin(false); clearTimeout(hideT); if(poster) poster.classList.remove('hide'); try{ yp.seekTo(0, true); yp.pauseVideo(); }catch(e){} }
+          else { setPlaying(false); spin(false); clearTimeout(hideT); if(poster) poster.classList.remove('hide'); }
         },
         onError: showErr
       }});
