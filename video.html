@@ -467,7 +467,7 @@ function playerHtml(v){
   const poster = yt ? `https://i.ytimg.com/vi/${v.yt}/maxresdefault.jpg` : (thSrc(v)[0] || '');
   const media = yt
     ? `<div class="vyt"><div id="pyt"></div></div><img class="vposter" id="pposter" src="${esc(poster)}" alt="" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='https://i.ytimg.com/vi/${esc(v.yt)}/mqdefault.jpg'"><div class="vtap" id="ptap"></div>`
-    : `<video id="pv" playsinline webkit-playsinline preload="auto"${poster ? ` poster="${esc(poster)}"` : ''}></video>`;
+    : `<video id="pv" playsinline webkit-playsinline preload="metadata"${poster ? ` poster="${esc(poster)}"` : ''}></video>`;
   return `<div class="vbox" id="pbox">${media}<div class="vspin" id="pspin"></div><div class="blk"><img src="RHN LOGO.jpg" alt="" onerror="this.replaceWith('RHN')"></div></div>
   <div class="vctl"><input type="range" class="vseek" id="pseek" min="0" max="1000" value="0" step="1" aria-label="Geser posisi video">
    <div class="vrow"><button class="vb vplay" id="pplay" aria-label="Putar">${SVG.play}</button><button class="vb" id="pb10" aria-label="Mundur 10 detik">${SVG.back}</button><button class="vb" id="pf10" aria-label="Maju 10 detik">${SVG.fwd}</button><span class="vtime" id="ptime">0:00 / 0:00</span><span class="sp"></span><button class="vb vtxt" id="pspd" aria-label="Kecepatan">1x</button><button class="vb" id="pmute" aria-label="Suara">${SVG.vol}</button><button class="vb" id="pfs" aria-label="Layar penuh">${SVG.fs}</button></div></div>`;
@@ -485,6 +485,58 @@ function loadYT(){
     document.head.append(sc); setTimeout(() => { if(!(window.YT && YT.Player)){ ytApiP = null; rej(); } }, 12000);
   });
   return ytApiP;
+}
+/* ===== cache video (IndexedDB): diunduh bertahap (resume), disimpan di perangkat, pembukaan berikutnya instan & tahan jaringan lambat ===== */
+(() => { const st = document.createElement('style'); st.textContent = '.vprep{position:absolute;left:0;right:0;bottom:0;padding:9px 12px 10px;background:rgba(0,0,0,.72);color:#fff;font:600 12px system-ui,sans-serif;z-index:3;pointer-events:none}.vprep i{display:block;height:4px;background:var(--gold,#fbbf24);width:0;margin-top:6px;border-radius:2px;transition:width .3s}'; document.head.appendChild(st); })();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const idbP = new Promise((res, rej) => { try{ const r = indexedDB.open('rhn_video_cache', 1); r.onupgradeneeded = () => { r.result.createObjectStore('meta'); r.result.createObjectStore('chunks'); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('blocked')); }catch(e){ rej(e); } });
+idbP.catch(() => {});
+const idb = (store, mode, fn) => idbP.then(db => new Promise((res, rej) => { const tx = db.transaction(store, mode); const rq = fn(tx.objectStore(store)); tx.oncomplete = () => res(rq && rq.result); tx.onerror = tx.onabort = () => rej(tx.error || new Error('idb')); }));
+try{ navigator.storage && navigator.storage.persist && navigator.storage.persist(); }catch(e){}
+async function clearDriveCache(fid){
+  try{ const m = await idb('meta', 'readonly', s => s.get(fid)); await idb('meta', 'readwrite', s => s.delete(fid));
+    if(m && m.n) for(let i = 0; i < m.n; i++) await idb('chunks', 'readwrite', s => s.delete(fid + ':' + i)); }catch(e){}
+}
+async function getDriveBlob(fid, onProg, alive){
+  const CH = 4 * 1024 * 1024, MAX = 450 * 1024 * 1024;
+  let useDb = true, meta = null; const mem = {};
+  try{ meta = await idb('meta', 'readonly', s => s.get(fid)); }catch(e){ useDb = false; }
+  const getC = i => useDb ? idb('chunks', 'readonly', s => s.get(fid + ':' + i)) : Promise.resolve(mem[i]);
+  const putC = (i, b) => useDb ? idb('chunks', 'readwrite', s => s.put(b, fid + ':' + i)) : (mem[i] = b, Promise.resolve());
+  const putM = m => useDb ? idb('meta', 'readwrite', s => s.put(m, fid)).catch(() => {}) : Promise.resolve();
+  const assemble = async n => { const a = []; for(let i = 0; i < n; i++){ const c = await getC(i); if(!c) return null; a.push(c); } return new Blob(a, {type: 'video/mp4'}); };
+  let size = 0, n = 0, have = 0;
+  if(meta && meta.size && meta.n){ size = meta.size; n = meta.n; have = meta.have || 0;
+    if(meta.done){ const bl = await assemble(n); if(bl){ onProg(1, size); return bl; } size = 0; n = 0; have = 0; } }
+  for(let i = have; ; i++){
+    if(n && i >= n) break;
+    let buf = null, whole = false;
+    for(let t = 0; t < 10 && !buf; t++){
+      if(!alive()) throw new Error('gone');
+      try{
+        const a = i * CH, r = await fetch(driveApi(fid), {headers: {Range: 'bytes=' + a + '-' + (a + CH - 1)}});
+        if(!r.ok) throw new Error('http ' + r.status);
+        if(r.status === 200){ if(+r.headers.get('content-length') > MAX) throw new Error('big'); buf = await r.arrayBuffer(); whole = true; }
+        else {
+          if(!size){ const m = (r.headers.get('content-range') || '').match(/\/(\d+)$/); if(!m) throw new Error('nosize'); size = +m[1]; if(size > MAX) throw new Error('big'); n = Math.ceil(size / CH); }
+          buf = await r.arrayBuffer();
+        }
+      }catch(e){
+        if(e.message === 'big') throw e;
+        if(!alive()) throw new Error('gone');
+        if(navigator.onLine === false) await Promise.race([new Promise(r => addEventListener('online', r, {once: true})), sleep(10000)]);
+        else await sleep(Math.min(800 * Math.pow(2, t), 8000));
+      }
+    }
+    if(!buf) throw new Error('fail');
+    if(whole){ size = buf.byteLength; n = 1; i = 0; }
+    await putC(i, buf); have = i + 1;
+    await putM({size: size, n: n, have: have, done: have >= n});
+    onProg(have / n, size);
+    if(have >= n) break;
+  }
+  const bl = await assemble(n); if(!bl) throw new Error('fail');
+  return bl;
 }
 function initPlayer(v){
   const pl = $('player'); if(!pl) return;
@@ -560,10 +612,17 @@ function initPlayer(v){
 
   /* ===== video langsung (.mp4 / Drive) ===== */
   const vd = g('pv'); if(!vd) return;
-  A = { play: () => vd.play().catch(() => {}), pause: () => vd.pause(), time: () => vd.currentTime || 0, dur: () => vd.duration || 0,
+  let mode = (v.src || !v.fid) ? 'direct' : 'blob', ready = false, wantPlay = false, resumed = false, lastSave = 0;
+  const posKey = 'rv_pos_' + (v.fid || v.id || v.src);
+  const savePos = () => { try{ const d = vd.duration, c = vd.currentTime; if(ready && d && isFinite(d)){ if(c > 3 && c < d - 5) localStorage.setItem(posKey, String(Math.floor(c))); else localStorage.removeItem(posKey); } }catch(e){} };
+  const getPos = () => { try{ return +localStorage.getItem(posKey) || 0; }catch(e){ return 0; } };
+  addEventListener('pagehide', () => { if(alive()) savePos(); });
+  document.addEventListener('visibilitychange', () => { if(alive() && document.hidden) savePos(); });
+  A = { play: () => { wantPlay = true; if(ready) vd.play().catch(() => {}); else { setPlaying(true); spin(true); } },
+        pause: () => { wantPlay = false; if(ready) vd.pause(); else { setPlaying(false); spin(false); } }, time: () => vd.currentTime || 0, dur: () => vd.duration || 0,
         seek: t => { vd.currentTime = t; }, rate: r => { vd.playbackRate = r; }, mute: m => { vd.muted = m; }, muted: () => vd.muted };
   const cands = v.src ? [v.src] : [driveApi(v.fid), driveSrc(v.fid), driveAlt(v.fid)];
-  let ci = 0, round = 0, blobTried = false, ok = false, timer = null, lastCode = 0;
+  let ci = 0, round = 0, blobTried = false, ok = false, timer = null, lastCode = 0, retried = false;
   const srcOf = i => cands[i] + (round ? (cands[i].indexOf('?') < 0 ? '?' : '&') + '_r=' + Date.now() : '');
   if(v.fid && !v.src) apiThumb(v.fid).then(u => { if(u && g('pv') === vd) vd.poster = u; });
   const driveFail = async () => {
@@ -593,11 +652,11 @@ function initPlayer(v){
     const bx = g('pbox'); if(!bx) return;
     const old = bx.querySelector('.verr'); if(old) old.remove();
     bx.insertAdjacentHTML('beforeend', `<div class="verr ov"><div class="vem">${msg}</div>${fix ? `<div class="vfx">${fix}</div>` : ''}${det ? `<div class="vdt">${esc(det)}</div>` : ''}<div class="veb"><button id="pretry">Coba lagi</button></div></div>`);
-    g('pretry').onclick = () => { const o = bx.querySelector('.verr'); if(o) o.remove(); ok = false; ci = 0; round = 0; blobTried = false; vd.src = srcOf(0); vd.load(); spin(true); arm(); };
+    g('pretry').onclick = () => { const o = bx.querySelector('.verr'); if(o) o.remove(); if(mode === 'blob'){ retried = false; startPrep(); return; } ok = false; ci = 0; round = 0; blobTried = false; vd.src = srcOf(0); vd.load(); spin(true); arm(); };
   };
   /* langkah terakhir: unduh lewat Drive API lalu putar dari memori, tetap di pemutar kustom */
   const tryBlob = async () => {
-    blobTried = true; bgStarted = true; spin(true);
+    blobTried = true; spin(true);
     try{
       const r = await fetch(driveApi(v.fid)); if(!r.ok) throw new Error(r.status);
       const b = await r.blob(); if(!alive()) return;
@@ -613,35 +672,41 @@ function initPlayer(v){
     else if(!blobTried){ tryBlob(); }
     else { driveFail(); }
   };
-  vd.addEventListener('error', () => { lastCode = vd.error ? vd.error.code : 0; if(!ok) next(); else spin(false); });
-  /* anti-macet: setelah video mulai jalan, seluruh file diunduh diam-diam ke memori lalu pemutaran dialihkan ke salinan itu (posisi, kecepatan, dan status putar dipertahankan). Setelah itu geser/putar tanpa buffering */
-  let bgStarted = false;
-  const bgCache = async () => {
-    if(bgStarted || v.src || !v.fid) return; bgStarted = true;
-    try{
-      const r = await fetch(driveApi(v.fid)); if(!r.ok || !r.body) return;
-      const len = +r.headers.get('content-length') || 0;
-      if(len > 450 * 1024 * 1024){ try{ r.body.cancel(); }catch(e){} return; }
-      const rd = r.body.getReader(), ch = [];
-      for(;;){ const x = await rd.read(); if(x.done) break; if(!alive()){ try{ rd.cancel(); }catch(e){} return; } ch.push(x.value); }
-      if(!alive()) return;
-      const u = URL.createObjectURL(new Blob(ch, {type: 'video/mp4'}));
-      const old = vd.currentSrc || vd.src, t = vd.currentTime, play = !vd.paused, rate = vd.playbackRate;
-      const restore = () => { try{ vd.currentTime = t; vd.playbackRate = rate; }catch(e){} if(play) vd.play().catch(() => {}); };
-      const onm = () => { vd.removeEventListener('loadedmetadata', onm); vd.removeEventListener('error', onerr); restore(); };
-      const onerr = () => { vd.removeEventListener('loadedmetadata', onm); vd.removeEventListener('error', onerr); vd.src = old; vd.load(); vd.addEventListener('loadedmetadata', function f(){ vd.removeEventListener('loadedmetadata', f); restore(); }); };
-      vd.addEventListener('loadedmetadata', onm); vd.addEventListener('error', onerr);
-      vd.src = u; vd.load();
-    }catch(e){}
-  };
-  vd.addEventListener('loadedmetadata', () => { ok = true; clearTimeout(timer); upd(); setTimeout(bgCache, 800); });
-  vd.addEventListener('progress', () => { if(!ok) arm(); });
-  vd.addEventListener('timeupdate', upd); vd.addEventListener('durationchange', upd);
-  vd.addEventListener('play', () => { setPlaying(true); if(!ok){ spin(true); arm(); } }); vd.addEventListener('pause', () => setPlaying(false)); vd.addEventListener('ended', () => setPlaying(false));
+  vd.addEventListener('error', () => {
+    lastCode = vd.error ? vd.error.code : 0;
+    if(mode === 'blob' && !ready){ clearDriveCache(v.fid).then(() => { if(!retried){ retried = true; startPrep(); } else driveFail(); }); return; }
+    if(!ok) next(); else spin(false);
+  });
+  vd.addEventListener('loadedmetadata', () => {
+    ok = true; ready = true; clearTimeout(timer); upd();
+    if(!resumed){ resumed = true; const p = getPos(); if(p > 0 && vd.duration && p < vd.duration - 5){ try{ vd.currentTime = p; }catch(e){} } }
+    if(wantPlay) vd.play().catch(() => {}); else spin(false);
+  });
+  vd.addEventListener('progress', () => { if(!ok && mode === 'direct') arm(); });
+  vd.addEventListener('timeupdate', () => { upd(); const n = Date.now(); if(n - lastSave > 3000){ lastSave = n; savePos(); } }); vd.addEventListener('durationchange', upd);
+  vd.addEventListener('play', () => { setPlaying(true); if(!ok && mode === 'direct'){ spin(true); arm(); } }); vd.addEventListener('pause', () => { setPlaying(false); savePos(); }); vd.addEventListener('ended', () => { setPlaying(false); savePos(); });
   vd.addEventListener('waiting', () => spin(true));
   ['playing', 'canplay', 'pause', 'seeked'].forEach(e => vd.addEventListener(e, () => spin(false)));
   vd.addEventListener('click', tapVid);
-  vd.src = cands[0]; arm();
+  const startPrep = async () => {
+    const bx = g('pbox'); if(!bx) return;
+    const old = bx.querySelector('.verr'); if(old) old.remove();
+    let pr = g('pprep'); if(!pr){ pr = document.createElement('div'); pr.className = 'vprep'; pr.id = 'pprep'; pr.innerHTML = '<span></span><i></i>'; bx.appendChild(pr); }
+    const tx = pr.querySelector('span'), bar = pr.querySelector('i');
+    tx.textContent = 'Menyiapkan video...'; bar.style.width = '0'; pr.style.display = ''; spin(true);
+    try{
+      const blob = await getDriveBlob(v.fid, (p, size) => { if(!alive()) return; const pc = Math.min(100, Math.round(p * 100)); tx.textContent = pc >= 100 ? 'Memuat...' : 'Menyiapkan video ' + pc + '% (' + Math.round(size * p / 1048576) + ' / ' + Math.round(size / 1048576) + ' MB), bisa ditonton setelah selesai; hanya sekali, berikutnya instan'; bar.style.width = pc + '%'; }, alive);
+      if(!alive()) return;
+      pr.style.display = 'none';
+      vd.src = URL.createObjectURL(blob); vd.load();
+    }catch(e){
+      if(!alive() || e.message === 'gone') return;
+      pr.style.display = 'none';
+      if(e.message === 'big'){ mode = 'direct'; vd.src = cands[0]; arm(); return; }
+      spin(false); driveFail();
+    }
+  };
+  if(mode === 'direct'){ vd.src = cands[0]; arm(); } else startPrep();
 }
 function watch(id){
   const v = vids.find(x=>x.id===id);
