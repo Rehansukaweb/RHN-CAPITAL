@@ -475,7 +475,7 @@ function playerHtml(v){
     : `<video id="pv" playsinline webkit-playsinline preload="auto"${poster ? ` poster="${esc(poster)}"` : ''}></video>`;
   return `<div class="vbox" id="pbox">${media}<div class="vspin" id="pspin"></div>${yt ? '<div class="vqm" id="pqm"></div>' : ''}<div class="blk"><img src="RHN LOGO.jpg" alt="" onerror="this.replaceWith('RHN')"></div></div>
   <div class="vctl"><input type="range" class="vseek" id="pseek" min="0" max="1000" value="0" step="1" aria-label="Geser posisi video">
-   <div class="vrow"><button class="vb vplay" id="pplay" aria-label="Putar">${SVG.play}</button><button class="vb" id="pb10" aria-label="Mundur 10 detik">${SVG.back}</button><button class="vb" id="pf10" aria-label="Maju 10 detik">${SVG.fwd}</button><span class="vtime" id="ptime">0:00 / 0:00</span><span class="sp"></span>${yt ? '<button class="vb vtxt" id="pq" aria-label="Kualitas video">Auto</button>' : ''}<button class="vb vtxt" id="pspd" aria-label="Kecepatan">1x</button><button class="vb" id="pmute" aria-label="Suara">${SVG.vol}</button><button class="vb vtxt" id="pfit" aria-label="Isi layar atau pas layar">Isi</button><button class="vb" id="pfs" aria-label="Layar penuh">${SVG.fs}</button></div></div>`;
+   <div class="vrow"><button class="vb vplay" id="pplay" aria-label="Putar">${SVG.play}</button><button class="vb" id="pb10" aria-label="Mundur 10 detik">${SVG.back}</button><button class="vb" id="pf10" aria-label="Maju 10 detik">${SVG.fwd}</button><span class="vtime" id="ptime">0:00 / 0:00</span><span class="sp"></span>${yt ? '<button class="vb vtxt" id="pq" aria-label="Kualitas video">HD</button>' : ''}<button class="vb vtxt" id="pspd" aria-label="Kecepatan">1x</button><button class="vb" id="pmute" aria-label="Suara">${SVG.vol}</button><button class="vb vtxt" id="pfit" aria-label="Isi layar atau pas layar">Isi</button><button class="vb" id="pfs" aria-label="Layar penuh">${SVG.fs}</button></div></div>`;
 }
 /* pemutar dikunci: TIDAK ada lagi pengalihan ke pemutar bawaan Drive (iframe). Tampilan selalu pemutar kustom di HP maupun komputer */
 try{ Object.keys(localStorage).forEach(k => { if(k.indexOf('rv_bad_') === 0) localStorage.removeItem(k); }); }catch(e){}
@@ -521,7 +521,7 @@ function initPlayer(v){
     fitFs(); wake();
   };
   window.__fsFit = fitFs; window.__fsExit = () => exitFs(true);
-  const tapVid = () => { if(fs) wake(); }; /* play/pause HANYA lewat tombol di bar bawah */
+  const tapVid = () => { if(fs && pl.classList.contains('idle')){ wake(); } else { toggle(); if(fs) wake(); } };
   const openUrl = v.src || (v.yt ? 'https://youtu.be/' + v.yt : 'https://drive.google.com/file/d/' + v.fid + '/view');
   const showErr = () => { const bx = g('pbox'); if(bx) bx.innerHTML = `<div class="verr">Video tidak bisa diputar di sini.<br><a href="${esc(openUrl)}" target="_blank" rel="noopener">Buka di tab baru</a></div>`; };
 
@@ -587,7 +587,16 @@ function initPlayer(v){
     let wantQ = 'default', fixTries = 0, qT = null;
     const schedQ = ms => { clearTimeout(qT); qT = setTimeout(chkQ, ms); };
     /* cek kualitas yang benar-benar diputar; bila beda dari pilihan, muat ulang di posisi yang sama dengan kualitas yang diminta */
+    let bestDone = false, bestTry = 0;
+    /* otomatis pilih kualitas TERTINGGI yang tersedia untuk video ini */
+    const pickBest = () => {
+      if(bestDone || !YP) return;
+      let l = []; try{ l = (YP.getAvailableQualityLevels() || []).filter(x => x !== 'auto' && x !== 'default'); }catch(e){}
+      if(l.length){ bestDone = true; curQ = l[0]; pq.textContent = QL[curQ] || curQ; applyQ(curQ); }
+      else if(++bestTry < 8) schedQ(1000);
+    };
     function chkQ(){
+      if(!bestDone){ pickBest(); return; }
       if(!YP || wantQ === 'default' || !playing || fixTries >= 2) return;
       let cur = ''; try{ cur = YP.getPlaybackQuality(); }catch(e){}
       if(!cur || cur === wantQ) return;
@@ -609,7 +618,7 @@ function initPlayer(v){
         e.stopPropagation(); if(!YP || !YP.getAvailableQualityLevels) return;
         if(pqm.classList.toggle('open')){
           const l = (YP.getAvailableQualityLevels() || []).filter(x => x !== 'auto' && x !== 'default');
-          pqm.innerHTML = ['default'].concat(l).map(q => '<button data-q="' + q + '" class="' + (q === curQ ? 'on' : '') + '">' + (QL[q] || q) + '</button>').join('');
+          pqm.innerHTML = l.map(q => '<button data-q="' + q + '" class="' + (q === curQ ? 'on' : '') + '">' + (QL[q] || q) + '</button>').join('');
         }
       };
       pqm.onclick = e => { e.stopPropagation(); const b = e.target.closest('button'); if(!b) return; curQ = b.dataset.q; pq.textContent = QL[curQ] || curQ; pqm.classList.remove('open'); applyQ(curQ); };
