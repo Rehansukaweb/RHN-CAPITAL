@@ -263,7 +263,11 @@ html.fslock,html.fslock body{overflow:hidden!important;overscroll-behavior:none}
 
 .vbox.tt .vyt iframe{background:#000}
 
-.vp.nativectl .vctl{display:none}
+.vp.nativectl .vctl{padding:6px 10px}
+.vp.nativectl .vseek,.vp.nativectl .vrow>*:not(#pfs){display:none}
+.vp.nativectl .vrow{justify-content:flex-end}
+.vp.nativectl.fsx .vctl{top:0;bottom:auto;left:auto;right:0;width:auto;background:none;padding:10px 14px}
+.vp.nativectl.fsx .blk{right:74px}
 .vcover{position:absolute;inset:0;background:#000}
 .vbig{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:72px;height:72px;border-radius:50%;background:var(--gold);color:#111;display:grid;place-items:center;box-shadow:0 4px 18px rgba(0,0,0,.45)}
 .vbig svg{width:36px;height:36px}
@@ -477,6 +481,7 @@ const SVG = {
   mute:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 4V5L7 9z"/><path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   fs:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>'
 };
+function canAuto(){ try{ return !!(navigator.userActivation && navigator.userActivation.hasBeenActive); }catch(e){ return false; } }
 const fmtT = t => { t = Math.max(0, Math.floor(t || 0)); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), x = t % 60; return (h ? h + ':' + String(m).padStart(2,'0') : m) + ':' + String(x).padStart(2,'0'); };
 const driveSrc = fid => `https://drive.usercontent.google.com/download?id=${encodeURIComponent(fid)}&export=download&confirm=t`;
 /* ISI DI SINI: kunci API khusus Google Drive (lihat petunjuk). Kosongkan untuk memakai kunci Firebase. */
@@ -487,7 +492,7 @@ const driveAlt = fid => `https://drive.google.com/uc?export=download&id=${encode
 function playerHtml(v){
   const yt = !!v.yt, tt = !!v.tt;
   const poster = yt ? `https://i.ytimg.com/vi/${v.yt}/maxresdefault.jpg` : (thSrc(v)[0] || '');
-  const ttSrc = tt ? `https://www.tiktok.com/player/v1/${encodeURIComponent(v.tt)}?controls=1&description=0&music_info=0&rel=0&autoplay=0&loop=0` : '';
+  const ttSrc = tt ? `https://www.tiktok.com/player/v1/${encodeURIComponent(v.tt)}?controls=1&description=0&music_info=0&rel=0&autoplay=${canAuto() ? 1 : 0}&loop=0` : '';
   const media = tt
     ? `<div class="vyt"><iframe id="ptt" src="${esc(ttSrc)}" allow="autoplay; fullscreen" allowfullscreen title="${esc(v.title)}"></iframe></div>`
     : yt
@@ -572,11 +577,11 @@ function initPlayer(v){
     loadYT().then(() => {
       if(!alive()) return;
       let yp = null; const poster = g('pposter');
-      yp = new YT.Player('pyt', { videoId: v.yt, playerVars: { controls: 0, playsinline: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0, cc_load_policy: 0 }, events: {
+      yp = new YT.Player('pyt', { videoId: v.yt, playerVars: { autoplay: canAuto() ? 1 : 0, controls: 0, playsinline: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0, cc_load_policy: 0 }, events: {
         onReady: () => {
           A = { play: () => yp.playVideo(), pause: () => yp.pauseVideo(), time: () => yp.getCurrentTime() || 0, dur: () => yp.getDuration() || 0,
                 seek: t => yp.seekTo(t, true), rate: r => yp.setPlaybackRate(r), mute: m => m ? yp.mute() : yp.unMute(), muted: () => yp.isMuted() };
-          upd();
+          upd(); if(canAuto()){ try{ yp.playVideo(); }catch(e){} }
           const iv = setInterval(() => { if(!alive()){ clearInterval(iv); try{ yp.destroy(); }catch(e){} return; } upd(); }, 250);
         },
         onStateChange: e => {
@@ -634,7 +639,7 @@ function initPlayer(v){
   const arm = () => { clearTimeout(timer); timer = setTimeout(() => { if(!ok) next(); }, 15000); };
   const next = () => { clearTimeout(timer); ci++; if(ci < cands.length){ vd.src = cands[ci]; vd.load(); arm(); } else if(v.src){ showErr(); } else { driveFail(); } };
   vd.addEventListener('error', () => { lastCode = vd.error ? vd.error.code : 0; if(!ok) next(); else spin(false); });
-  vd.addEventListener('loadedmetadata', () => { ok = true; window.__retryN = 0; clearTimeout(timer); upd(); });
+  vd.addEventListener('loadedmetadata', () => { ok = true; window.__retryN = 0; clearTimeout(timer); upd(); if(canAuto()) A.play(); });
   vd.addEventListener('progress', () => { if(!ok) arm(); });
   vd.addEventListener('timeupdate', upd); vd.addEventListener('durationchange', upd);
   vd.addEventListener('play', () => { setPlaying(true); if(!ok){ spin(true); arm(); } }); vd.addEventListener('pause', () => setPlaying(false)); vd.addEventListener('ended', () => setPlaying(false));
