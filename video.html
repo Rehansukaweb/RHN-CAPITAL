@@ -237,7 +237,7 @@ dialog .acts{margin-top:18px}
 
 /* ===== YouTube / error ===== */
 .vyt,.vyt iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
-.vp #pfit{display:none!important}.vyt iframe{pointer-events:none}.vyt.cov iframe{opacity:0}.vyt{overflow:hidden}.vyt.por::before,.vyt.por::after{content:'';position:absolute;top:0;bottom:0;width:var(--sm,0);background:#000;z-index:1;pointer-events:none}.vyt.por::before{left:0}.vyt.por::after{right:0}
+.vp #pfit{display:none!important}.vyt iframe{pointer-events:none}.vyt.cov iframe{opacity:0}.vyt{overflow:hidden;overflow:clip}.vp .vbox{overflow:hidden;overflow:clip}.vyt.por::before,.vyt.por::after{content:'';position:absolute;top:0;bottom:0;width:var(--sm,0);background:#000;z-index:1;pointer-events:none}.vyt.por::before{left:0}.vyt.por::after{right:0}
 .vqm{display:none;position:absolute;right:8px;bottom:8px;z-index:7;flex-direction:column;background:rgba(18,18,18,.96);border-radius:12px;padding:6px;max-height:78%;overflow:auto;box-shadow:0 6px 24px #000a}.vqm.open{display:flex}.vqm button{border:0;background:transparent;color:#fff;font:600 14px system-ui,sans-serif;padding:9px 18px;text-align:left;border-radius:8px;cursor:pointer;white-space:nowrap}.vqm button.on{color:var(--gold,#fbbf24)}.vqm button.on::after{content:' \2713'}
 .vp:not(.fsx) #pfit{display:none}.vp.fsx:not(.nofill) video{object-fit:cover}
 .vposter{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;transition:none}
@@ -551,6 +551,7 @@ function initPlayer(v){
     const bm = x => x;
     const fitYt = () => {
       const f = yvt.querySelector('iframe'); if(!f) return;
+      yvt.scrollTop = yvt.scrollLeft = ybox.scrollTop = ybox.scrollLeft = 0;
       const W = ybox.clientWidth, H = ybox.clientHeight; if(!W || !H) return;
       const PL = 104, dpr = window.devicePixelRatio || 1; yvt.classList.toggle('por', por);
       /* resolusi: YouTube memilih kualitas dari UKURAN pemutar, jadi iframe dibuat seukuran resolusi pilihan lalu diskalakan ke kotak tampilan */
@@ -610,6 +611,7 @@ function initPlayer(v){
     const applyQ = (q, force) => {
       wantQ = q; fixTries = 0; qualH = QH[q] || 0; fitYt();
       /* pilihan manual: setelah ukuran diubah, video dimuat ulang di detik yang sama supaya YouTube benar-benar memilih ulang resolusi (menurunkan resolusi tidak jalan bila hanya diganti saat berjalan) */
+      const sx = window.scrollX, sy = window.scrollY; [150, 600, 1500, 3000].forEach(ms => setTimeout(() => { yvt.scrollTop = yvt.scrollLeft = ybox.scrollTop = ybox.scrollLeft = 0; if(Math.abs(window.scrollY - sy) > 2) window.scrollTo(sx, sy); }, ms));
       if(force && YP && A){ setTimeout(() => { try{ const t = A.time(); holdPause = !playing; YP.loadVideoById({videoId: v.yt, startSeconds: t, suggestedQuality: q}); }catch(e){ holdPause = false; } }, 200); }
       try{ if(YP){
         if(q === 'default'){ if(YP.setPlaybackQualityRange) YP.setPlaybackQualityRange('tiny', 'highres'); YP.setPlaybackQuality('default'); }
@@ -738,6 +740,26 @@ function initPlayer(v){
   vd.addEventListener('click', tapVid);
   vd.src = cands[0]; arm();
 }
+/* ===== penonton live: heartbeat tiap 20 detik ke Firestore, hitung yang aktif <60 detik ===== */
+let liveT = null, liveUnsub = null, liveId = null, liveVals = null, SID = '';
+try{ SID = localStorage.getItem('rv_sid') || ''; if(!SID){ SID = Math.random().toString(36).slice(2, 10) + Date.now().toString(36); localStorage.setItem('rv_sid', SID); } }catch(e){ SID = Math.random().toString(36).slice(2, 10); }
+function paintLive(){
+  const e = $('vlive'); if(!e) return;
+  if(liveVals === null){ e.textContent = ''; return; }
+  const now = Date.now(); let n = liveVals.filter(t => t === 0 || now - t < 60000).length; if(n < 1) n = 1;
+  e.innerHTML = '<span style="color:#ef4444">●</span> ' + num(n) + ' sedang menonton';
+}
+function stopLive(){ clearInterval(liveT); liveT = null; if(liveUnsub){ liveUnsub(); liveUnsub = null; } liveId = null; liveVals = null; }
+function startLive(id){
+  if(liveId === id){ paintLive(); return; }
+  stopLive(); liveId = id;
+  const beat = () => { if(!$('vlive')){ stopLive(); return; } if(document.hidden) return; setDoc(doc(db, 'downloadClicks', 'live_' + id + '_' + SID), { day: 'live_' + id, clicks: 0, lastAt: serverTimestamp() }, { merge: true }).catch(() => {}); };
+  beat(); liveT = setInterval(() => { beat(); paintLive(); }, 20000);
+  liveUnsub = onSnapshot(query(collection(db, 'downloadClicks'), where('day', '==', 'live_' + id)),
+    s => { liveVals = []; s.forEach(d => { const t = d.data().lastAt; liveVals.push(t && t.toMillis ? t.toMillis() : 0); }); paintLive(); },
+    () => { liveVals = null; paintLive(); });
+}
+window.addEventListener('hashchange', () => { if(location.hash.indexOf('#v/') !== 0) stopLive(); });
 function watch(id){
   const v = vids.find(x=>x.id===id);
   if(!v){ $('app').innerHTML = '<div class="empty"><h2>Video tidak ada</h2><p>Mungkin sudah dihapus admin.</p></div>'; return }
@@ -748,19 +770,19 @@ function watch(id){
   const same = psig === wPsig && $('player') && $('pi') && $('pa');
   wSig = wsg; wPsig = psig; hSig = null;
   const rel = vids.filter(x=>x.id!==id).sort((a,b)=>(b.cat===v.cat)-(a.cat===v.cat)).slice(0,12);
-  const infoInner = `<h1>${esc(v.title)}</h1><div class="mu" id="vmeta">${vtxt(v)}${ago(v.t)} • ${esc(v.cat||'Umum')}</div>
+  const infoInner = `<h1>${esc(v.title)}</h1><div class="mu" id="vmeta">${vtxt(v)}${ago(v.t)} • ${esc(v.cat||'Umum')}</div><div class="mu" id="vlive"></div>
   <div class="acts2"><button class="btn pill" id="sh">${IC.share} Bagikan</button>${admin?`<button class="btn pill" onclick="openVid('${id}')">${IC.edit} Edit</button><button class="btn pill r" onclick="delVid('${id}')">${IC.del} Hapus</button>`:''}</div>
   <div class="ch">${av()}<div class="cn"><b>RHN CAPITAL</b><div class="mu">${num(vids.length)} video</div></div></div>
   ${v.desc?`<div class="desc clamp" onclick="this.classList.toggle('clamp')">${esc(v.desc).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener" style="color:var(--gold);text-decoration:underline">$1</a>')}</div>${v.desc.length>90||v.desc.includes('\n')?'<div class="dmore" onclick="this.previousElementSibling.click()">...selengkapnya</div>':''}`:''}`;
   const asideInner = `${rel.length?'<div class="rh">Video lainnya</div>':''}<div class="reld">${rel.map(r=>`<div class="rel" onclick="location.hash='v/${r.id}'">${thHtml(r)}<div><h3>${esc(r.title)}</h3><div class="mu">${esc(r.cat||'Umum')}<br>${vtxt(r)}${ago(r.t)}</div></div></div>`).join('')||'<p class="mu">Belum ada video lain.</p>'}</div><div class="relm">${rel.map(card).join('')}</div>`;
   const bindSh = () => { const b = $('sh'); if(b) b.onclick = () => navigator.clipboard.writeText(location.href).then(()=>toast('Tautan disalin'),()=>toast('Salin tautan dari address bar')); };
-  if(same){ $('pi').innerHTML = infoInner; $('pa').innerHTML = asideInner; bindSh(); document.title = v.title + ' - RHN CAPITAL'; return; }
+  if(same){ $('pi').innerHTML = infoInner; $('pa').innerHTML = asideInner; bindSh(); startLive(id); document.title = v.title + ' - RHN CAPITAL'; return; }
   $('app').innerHTML = `<div class="watch"><div>
   <div class="pwrap"><div class="pbar"><button onclick="location.hash=''" aria-label="Kembali">${IC.back}</button><span>RHN CAPITAL Video</span></div><div class="vp" id="player">${playerHtml(v)}</div></div>
   <div class="pinfo" id="pi">${infoInner}</div></div>
   <aside class="pinfo" id="pa">${asideInner}</aside></div>`;
   initPlayer(v); if(plRO) plRO.disconnect(); if(window.ResizeObserver){ plRO = new ResizeObserver(fitPlayer); plRO.observe($('player')); }
-  bindSh();
+  bindSh(); startLive(id);
   document.title = v.title + ' - RHN CAPITAL'; scrollTo(0,0);
 }
 /* ===== feed ala TikTok ===== */
