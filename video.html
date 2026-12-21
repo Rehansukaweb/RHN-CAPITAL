@@ -237,6 +237,7 @@ dialog .acts{margin-top:18px}
 
 /* ===== YouTube / error ===== */
 .vyt,.vyt iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
+.vyt{overflow:hidden}.vyt.por::before,.vyt.por::after{content:'';position:absolute;top:0;bottom:0;width:var(--sm,0);background:#000;z-index:1;pointer-events:none}.vyt.por::before{left:0}.vyt.por::after{right:0}
 .vposter{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;transition:opacity .2s}
 .vposter.hide{opacity:0;pointer-events:none}
 .vtap{position:absolute;inset:0;z-index:2;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -600,11 +601,38 @@ function initPlayer(v){
   if(v.yt){
     /* ===== YouTube: tampilan bawaan YouTube disembunyikan, semua kontrol memakai bar di bawah ===== */
     g('ptap').onclick = tapVid;
+    /* ===== sembunyikan UI YouTube: video landscape = iframe dibuat lebih tinggi lalu bagian atas/bawah (judul, logo, "Video lainnya", ikon link) terpotong; video vertikal = sisi kiri/kanan ditutup hitam ===== */
+    const ybox = g('pbox'), yvt = ybox.querySelector('.vyt'); let por = false;
+    const fitYt = () => {
+      const f = yvt.querySelector('iframe'); if(!f) return;
+      const W = ybox.clientWidth, H = ybox.clientHeight; if(!W || !H) return;
+      const P = 104; yvt.classList.toggle('por', por);
+      if(por){ f.style.cssText = ''; yvt.style.setProperty('--sm', Math.max(0, (W - H * 9 / 16) / 2) + 'px'); }
+      else { const vw = Math.min(W, H * 16 / 9), vh = vw * 9 / 16; f.style.cssText = 'position:absolute;inset:auto;border:0;background:#000;width:' + vw + 'px;height:' + (vh + 2 * P) + 'px;left:' + ((W - vw) / 2) + 'px;top:' + ((H - vh) / 2 - P) + 'px'; }
+    };
+    if(window.ResizeObserver) new ResizeObserver(fitYt).observe(ybox);
+    fetch('https://www.youtube.com/oembed?url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + v.yt) + '&format=json').then(r => r.json()).then(j => { if(j && j.width && j.height){ por = j.height > j.width; fitYt(); } }).catch(() => {});
+    /* sampul: pakai thumbnail buatan sendiri, lalu thumbnail YouTube yang valid (bukan gambar abu-abu bawaan YouTube) */
+    (async () => {
+      const pp = g('pposter'); if(!pp) return;
+      const c = [v.thumb, 'https://i.ytimg.com/vi/' + v.yt + '/maxresdefault.jpg', 'https://i.ytimg.com/vi/' + v.yt + '/sddefault.jpg', 'https://i.ytimg.com/vi/' + v.yt + '/hqdefault.jpg'].filter(Boolean);
+      for(const u of c){
+        const tryLoad = cors => new Promise(r => { const im = new Image(); im.referrerPolicy = 'no-referrer'; if(cors) im.crossOrigin = 'anonymous';
+          im.onload = () => { let ok = im.naturalWidth > 200;
+            if(ok && cors){ try{ const cv = document.createElement('canvas'); cv.width = cv.height = 24; const cx = cv.getContext('2d'); cx.drawImage(im, 0, 0, 24, 24); const d = cx.getImageData(0, 0, 24, 24).data; let mn = 255, mx = 0; for(let i = 0; i < d.length; i += 4){ const y = (d[i] + d[i + 1] + d[i + 2]) / 3; if(y < mn) mn = y; if(y > mx) mx = y; } if(mx - mn < 40) ok = false; }catch(e){} }
+            r(ok ? 1 : 0); };
+          im.onerror = () => r(-1); im.src = u; });
+        let good = await tryLoad(true); if(good === -1) good = await tryLoad(false);
+        if(good === 1){ pp.onerror = null; pp.src = u; return; }
+      }
+      pp.onerror = null; pp.removeAttribute('src');
+    })();
     loadYT().then(() => {
       if(!alive()) return;
       let yp = null, hideT = null; const poster = g('pposter');
       yp = new YT.Player('pyt', { videoId: v.yt, playerVars: { controls: 0, playsinline: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0, cc_load_policy: 0 }, events: {
         onReady: () => {
+          fitYt();
           A = { play: () => yp.playVideo(), pause: () => yp.pauseVideo(), time: () => yp.getCurrentTime() || 0, dur: () => yp.getDuration() || 0,
                 seek: t => yp.seekTo(t, true), rate: r => yp.setPlaybackRate(r), mute: m => m ? yp.mute() : yp.unMute(), muted: () => yp.isMuted() };
           upd();
