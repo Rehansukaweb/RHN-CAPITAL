@@ -1335,6 +1335,18 @@ body.ai-typing #page-ai .ai-wrap{height:var(--ai-vh,calc(100dvh - 230px));min-he
   } });
 })();
 </script>
+<script>
+/* APK: gestur kembali tidak menutup aplikasi, hanya dikecilkan (tidak memuat ulang) */
+(function () {
+  var C = window.Capacitor;
+  if (!(C && C.isNativePlatform && C.isNativePlatform()) || !C.Plugins.App) return;
+  C.Plugins.App.addListener('backButton', function (e) {
+    if (window.Swal && Swal.isVisible()) { if (!Swal.isLoading()) Swal.close(); }
+    else if (e.canGoBack) history.back();
+    else C.Plugins.App.minimizeApp();
+  });
+})();
+</script>
 <script src="config.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <!-- Library QRIS & SweetAlert2 -->
@@ -19436,8 +19448,9 @@ if ('serviceWorker' in navigator) {
     if(big){
       if(pop.classList.contains('rhn-edge')){pop.classList.remove('rhn-edge');if(pop.parentElement)pop.parentElement.classList.remove('rhn-edgec');}
       apply(pop);
-    }else if(!pop.classList.contains('rhn-edge')){
-      pop.classList.add('rhn-edge');if(pop.parentElement)pop.parentElement.classList.add('rhn-edgec');
+    }else{
+      /* popup kecil: tetap kartu membulat di tengah, tidak menempel tepi layar */
+      pop.classList.remove('rhn-edge');if(pop.parentElement)pop.parentElement.classList.remove('rhn-edgec');
     }
   }
   function watch(c){
