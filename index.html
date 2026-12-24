@@ -4807,16 +4807,14 @@ import {
 const __native = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 async function __nativeGoogle() {
     const g = window.Capacitor.Plugins.FirebaseAuthentication;
-    try { await __batas(g.signOut(), 3000); } catch (e) {}
+    try { await __batas(g.signOut(), 400); } catch (e) {}
     let r;
     try {
-        const lama = () => g.signInWithGoogle({ useCredentialManager: false });
-        /* selalu coba tampilan Google baru; cara lama hanya cadangan saat error, tidak diingat */
-        localStorage.removeItem('rhn_login_lama');
-        try { r = await __batas(g.signInWithGoogle({ useCredentialManager: true }), 30000); }
+        /* cepat: pemilih akun langsung tampil; Credential Manager hanya cadangan bila gagal */
+        try { r = await g.signInWithGoogle({ useCredentialManager: false }); }
         catch (e) {
             if (/12501|cancel/i.test(String(e.message) + e.code)) throw e;
-            r = await lama();
+            r = await __batas(g.signInWithGoogle({ useCredentialManager: true }), 30000);
         }
     }
     catch (e) {
