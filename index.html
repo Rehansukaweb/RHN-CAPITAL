@@ -4797,15 +4797,12 @@ async function __nativeGoogle() {
     let r;
     try {
         const lama = () => g.signInWithGoogle({ useCredentialManager: false });
-        if (localStorage.getItem('rhn_login_lama') === '1') r = await lama();
-        else {
-            /* tampilan Google baru; kalau diam 30 detik atau error, pindah ke cara lama dan diingat */
-            try { r = await __batas(g.signInWithGoogle({ useCredentialManager: true }), 30000); }
-            catch (e) {
-                if (/12501|cancel/i.test(String(e.message) + e.code)) throw e;
-                localStorage.setItem('rhn_login_lama', '1');
-                r = await lama();
-            }
+        /* selalu coba tampilan Google baru; cara lama hanya cadangan saat error, tidak diingat */
+        localStorage.removeItem('rhn_login_lama');
+        try { r = await __batas(g.signInWithGoogle({ useCredentialManager: true }), 30000); }
+        catch (e) {
+            if (/12501|cancel/i.test(String(e.message) + e.code)) throw e;
+            r = await lama();
         }
     }
     catch (e) {
