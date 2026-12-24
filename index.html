@@ -1347,6 +1347,19 @@ body.ai-typing #page-ai .ai-wrap{height:var(--ai-vh,calc(100dvh - 230px));min-he
   });
 })();
 </script>
+<script>
+/* anti nyangkut: tombol "Memproses/Menyimpan/..." yang macet 60 detik dikembalikan */
+(function () {
+  var seen = new WeakMap(), asli = new WeakMap(), sibuk = /^\s*(memproses|menyimpan|memuat|mengirim|menghapus|mengunggah|mengecek|memeriksa)/i;
+  setInterval(function () {
+    document.querySelectorAll('button').forEach(function (b) {
+      if (!b.disabled || !sibuk.test(b.textContent)) { seen.delete(b); if (!b.disabled) asli.set(b, b.innerHTML); return; }
+      if (!seen.has(b)) seen.set(b, Date.now());
+      else if (Date.now() - seen.get(b) > 60000 && asli.has(b)) { b.innerHTML = asli.get(b); b.disabled = false; seen.delete(b); }
+    });
+  }, 2000);
+})();
+</script>
 <script src="config.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <!-- Library QRIS & SweetAlert2 -->
@@ -4782,7 +4795,19 @@ async function __nativeGoogle() {
     const g = window.Capacitor.Plugins.FirebaseAuthentication;
     try { await __batas(g.signOut(), 3000); } catch (e) {}
     let r;
-    try { r = await g.signInWithGoogle({ useCredentialManager: false }); }
+    try {
+        const lama = () => g.signInWithGoogle({ useCredentialManager: false });
+        if (localStorage.getItem('rhn_login_lama') === '1') r = await lama();
+        else {
+            /* tampilan Google baru; kalau diam 30 detik atau error, pindah ke cara lama dan diingat */
+            try { r = await __batas(g.signInWithGoogle({ useCredentialManager: true }), 30000); }
+            catch (e) {
+                if (/12501|cancel/i.test(String(e.message) + e.code)) throw e;
+                localStorage.setItem('rhn_login_lama', '1');
+                r = await lama();
+            }
+        }
+    }
     catch (e) {
         if (/12501|cancel/i.test(String(e.message) + e.code)) throw Object.assign(new Error('Login Google dibatalkan.'), { code: 'auth/user-cancelled' });
         throw e;
