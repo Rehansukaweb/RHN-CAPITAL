@@ -1242,10 +1242,68 @@ body.ai-typing #page-ai .ai-wrap{height:var(--ai-vh,calc(100dvh - 230px));min-he
         var opt = { path: name, data: fr.result.split(',')[1], directory: 'DOCUMENTS' }, res;
         try { res = await P.Filesystem.writeFile(opt); }
         catch (e) { opt.directory = 'CACHE'; res = await P.Filesystem.writeFile(opt); }
-        try { await P.Share.share({ title: name, files: [res.uri] }); } catch (e) {}
+        var share = function () { P.Share.share({ title: name, files: [res.uri] }).catch(function () {}); };
+        if (/\.(pdf|xlsx|xls|csv|png|jpe?g|webp)$/i.test(name)) preview(name, blob, share); else share();
       };
       fr.readAsDataURL(blob);
     }).catch(function (e) { alert('Gagal menyimpan file: ' + e.message); });
+  }
+  /* Penampil file di dalam aplikasi */
+  function lib(src) {
+    return new Promise(function (ok, no) {
+      if (document.querySelector('script[src="' + src + '"]')) return ok();
+      var el = document.createElement('script'); el.src = src; el.onload = ok;
+      el.onerror = function () { el.remove(); no(new Error('butuh internet')); };
+      document.head.appendChild(el);
+    });
+  }
+  function el(tag, css, text) { var e = document.createElement(tag); e.style.cssText = css; if (text) e.textContent = text; return e; }
+  var box = null;
+  function hide() { if (box) { box.remove(); box = null; } }
+  window.addEventListener('popstate', function (e) { if (box) { e.stopImmediatePropagation(); hide(); } }, true);
+  async function preview(name, blob, share) {
+    if (box) hide(); else history.pushState(history.state, '');
+    var view = box = el('div', 'position:fixed;inset:0;z-index:2147483647;background:#0b0b0c;color:#fff;display:flex;flex-direction:column;font-family:inherit;padding-top:env(safe-area-inset-top,0px)');
+    var bar = el('div', 'display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #26262a');
+    var btn = 'border:0;border-radius:10px;padding:9px 14px;font-weight:700;';
+    var back = el('button', btn + 'background:#1d1d21;color:#fff', '←'), send = el('button', btn + 'background:#f0b429;color:#111', 'Bagikan');
+    var body = el('div', 'flex:1;overflow:auto;padding:12px');
+    back.onclick = function () { history.back(); };
+    send.onclick = share;
+    bar.append(back, el('div', 'flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13px', name), send);
+    var info = el('div', 'text-align:center;color:#999;padding:20px', 'Membuka...');
+    body.append(info); view.append(bar, body); document.body.append(view);
+    try {
+      if (/\.pdf$/i.test(name)) {
+        var cdn = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+        await lib(cdn + 'pdf.min.js');
+        pdfjsLib.GlobalWorkerOptions.workerSrc = cdn + 'pdf.worker.min.js';
+        var pdf = await pdfjsLib.getDocument({ data: await blob.arrayBuffer(), isEvalSupported: false }).promise;
+        info.remove();
+        for (var n = 1; n <= pdf.numPages && box === view; n++) {
+          var page = await pdf.getPage(n), w = page.getViewport({ scale: 1 }).width;
+          var vp = page.getViewport({ scale: Math.min(2000, body.clientWidth * (window.devicePixelRatio || 1)) / w });
+          var c = el('canvas', 'display:block;width:100%;max-width:900px;margin:0 auto 12px;background:#fff');
+          c.width = vp.width; c.height = vp.height; body.append(c);
+          await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+        }
+      } else if (/\.(xlsx|xls|csv)$/i.test(name)) {
+        await lib('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+        var wb = /\.csv$/i.test(name) ? XLSX.read(await blob.text(), { type: 'string', raw: true }) : XLSX.read(await blob.arrayBuffer(), { type: 'array' });
+        info.remove();
+        wb.SheetNames.forEach(function (sn) {
+          var wrap = el('div', 'overflow-x:auto;margin-bottom:18px'), t = el('table', 'border-collapse:collapse;font-size:12px;background:#fff;color:#111');
+          XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: false, defval: '' }).forEach(function (row) {
+            var tr = t.insertRow();
+            row.forEach(function (v) { var td = tr.insertCell(); td.textContent = v; td.style.cssText = 'border:1px solid #ccc;padding:6px 8px;white-space:nowrap'; });
+          });
+          wrap.append(t); body.append(el('div', 'font-weight:700;margin:4px 0 8px;color:#f0b429', sn), wrap);
+        });
+      } else {
+        var img = el('img', 'display:block;max-width:100%;margin:auto'); img.src = URL.createObjectURL(blob);
+        info.remove(); body.append(img);
+      }
+    } catch (e) { info.textContent = 'Tidak bisa ditampilkan (' + e.message + '). Tekan Bagikan untuk membuka.'; if (!info.parentNode) body.prepend(info); }
   }
   proto.click = function () { if (isFile(this)) return save(this); return click.apply(this, arguments); };
   proto.dispatchEvent = function (ev) { if (ev.type === 'click' && isFile(this)) { save(this); return true; } return dispatch.apply(this, arguments); };
@@ -4685,7 +4743,12 @@ const __native = () => !!(window.Capacitor && window.Capacitor.isNativePlatform 
 async function __nativeGoogle() {
     const g = window.Capacitor.Plugins.FirebaseAuthentication;
     try { await g.signOut(); } catch (e) {}
-    const r = await g.signInWithGoogle({ useCredentialManager: false });
+    let r;
+    try { r = await g.signInWithGoogle({ useCredentialManager: false }); }
+    catch (e) {
+        if (/12501|cancel/i.test(String(e.message) + e.code)) throw Object.assign(new Error('Login Google dibatalkan.'), { code: 'auth/user-cancelled' });
+        throw e;
+    }
     return GoogleAuthProvider.credential(r.credential.idToken);
 }
 const signInWithPopup = async (a, p) => __native() ? signInWithCredential(a, await __nativeGoogle()) : __popupLogin(a, p);
@@ -9207,6 +9270,7 @@ window.doGoogleAuth = async function() {
         await signInWithPopup(auth, provider); // tanpa batas waktu: pilih akun Google butuh waktu dari pengguna
         // onAuthStateChanged akan lanjut ambil alih & sembunyikan layar auth.
     } catch(e) {
+        if (e.code === 'auth/user-cancelled') return;
         let msg = e.message || 'Gagal login dengan Google.';
         if (e.code === 'auth/popup-closed-by-user') msg = 'Jendela login ditutup sebelum selesai. Coba lagi.';
         if (e.code === 'auth/cancelled-popup-request') msg = 'Ada proses login lain yang masih berjalan. Coba lagi.';
