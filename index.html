@@ -1261,11 +1261,34 @@ body.ai-typing #page-ai .ai-wrap{height:var(--ai-vh,calc(100dvh - 230px));min-he
   if (!(C && C.isNativePlatform && C.isNativePlatform())) return;
   var LN = C.Plugins.LocalNotifications;
   if (!LN) return;
-  var state = 'default', seq = Math.floor(Date.now() / 1000) % 1000000 + 10;
+  var state = 'default', seq = Math.floor(Date.now() / 1000) % 1000000 + 100;
   function set(r) {
     state = r.display === 'granted' ? 'granted' : r.display === 'denied' ? 'denied' : 'default';
-    if (state === 'granted') LN.schedule({ notifications: [{ id: 1, title: '📝 Jangan lupa catat transaksi', body: 'Catat pemasukan & pengeluaranmu hari ini.', schedule: { on: { hour: 20, minute: 0 }, allowWhileIdle: true } }] }).catch(function () {});
+    if (state === 'granted') remind().catch(function () {});
     return state;
+  }
+  var PESAN = [
+    ['📝 Jangan lupa catat transaksi', 'Catat pemasukan & pengeluaranmu hari ini.'],
+    ['💰 Uangmu ke mana hari ini?', 'Cek dan catat sekarang, cuma sebentar.'],
+    ['📊 Waktunya cek dompet', 'Lihat ringkasan keuanganmu di RHN Capital.'],
+    ['🔥 Jaga kebiasaan baikmu', 'Satu catatan hari ini bikin keuangan makin rapi.'],
+    ['🌙 Sebelum istirahat', 'Ada jajan yang belum dicatat?'],
+    ['🎯 Ingat target tabunganmu', 'Catat transaksi biar budget tetap aman.'],
+    ['👀 Jangan sampai bocor halus', 'Pengeluaran kecil juga perlu dicatat.']
+  ];
+  /* 14 hari ke depan, sekitar jam 20:00 - 20:59, pesan berganti-ganti */
+  async function remind() {
+    var list = [], now = new Date();
+    await LN.cancel({ notifications: [{ id: 1 }] }).catch(function () {});
+    for (var i = 0; i < 14; i++) {
+      var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, 20, 0);
+      var n = Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+      d.setMinutes((n * 37) % 60);
+      if (d <= now) continue;
+      var m = PESAN[(n * 3) % PESAN.length];
+      list.push({ id: 2 + (n % 14), title: m[0], body: m[1], schedule: { at: d, allowWhileIdle: true } });
+    }
+    await LN.schedule({ notifications: list });
   }
   function send(title, opts) { return LN.schedule({ notifications: [{ id: ++seq, title: String(title), body: String((opts && opts.body) || '') }] }); }
   function N(title, opts) { send(title, opts).catch(function () {}); }
@@ -1276,6 +1299,40 @@ body.ai-typing #page-ai .ai-wrap{height:var(--ai-vh,calc(100dvh - 230px));min-he
   function check() { LN.checkPermissions().then(set).catch(function () {}); }
   check();
   document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+})();
+</script>
+<style>
+.swal2-popup, .swal2-popup.sv-pop { border-radius: 32px !important; }
+.swal2-actions button.swal2-styled { border-radius: 999px !important; padding-left: 26px !important; padding-right: 26px !important; }
+.swal2-popup .swal2-input, .swal2-popup .swal2-textarea, .swal2-popup .swal2-select { border-radius: 22px !important; }
+</style>
+<script>
+/* anti nyangkut: popup loading yang lebih dari 45 detik ditutup otomatis */
+(function () {
+  var since = 0;
+  setInterval(function () {
+    if (!window.Swal || !Swal.isVisible() || !Swal.isLoading()) { since = 0; return; }
+    if (!since) since = Date.now();
+    else if (Date.now() - since > 45000) { since = 0; Swal.fire({ icon: 'info', title: 'Terlalu lama', text: 'Periksa internet lalu coba lagi.' }); }
+  }, 1000);
+})();
+</script>
+<script>
+/* APK: sidik jari memakai sensor asli Android */
+(function () {
+  var C = window.Capacitor;
+  if (!(C && C.isNativePlatform && C.isNativePlatform())) return;
+  var B = C.Plugins.NativeBiometric;
+  if (!B) return;
+  async function verify() {
+    try { await B.verifyIdentity({ title: 'RHN Capital', reason: 'Gunakan sidik jari', negativeButtonText: 'Batal' }); }
+    catch (e) { throw new DOMException('Sidik jari dibatalkan', 'NotAllowedError'); }
+  }
+  window.PublicKeyCredential = { isUserVerifyingPlatformAuthenticatorAvailable: async function () { return !!(await B.isAvailable({ useFallback: false })).isAvailable; } };
+  Object.defineProperty(navigator, 'credentials', { configurable: true, value: {
+    create: async function () { await verify(); return { rawId: crypto.getRandomValues(new Uint8Array(32)).buffer }; },
+    get: async function () { await verify(); return {}; }
+  } });
 })();
 </script>
 <script src="config.js"></script>
@@ -4711,19 +4768,17 @@ import {
 const __native = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 async function __nativeGoogle() {
     const g = window.Capacitor.Plugins.FirebaseAuthentication;
-    try { await g.signOut(); } catch (e) {}
+    try { await __batas(g.signOut(), 3000); } catch (e) {}
     let r;
-    try {
-        try { r = await g.signInWithGoogle({ useCredentialManager: true }); }
-        catch (e) { if (/12501|cancel/i.test(String(e.message) + e.code)) throw e; r = await g.signInWithGoogle({ useCredentialManager: false }); }
-    }
+    try { r = await g.signInWithGoogle({ useCredentialManager: false }); }
     catch (e) {
         if (/12501|cancel/i.test(String(e.message) + e.code)) throw Object.assign(new Error('Login Google dibatalkan.'), { code: 'auth/user-cancelled' });
         throw e;
     }
     return GoogleAuthProvider.credential(r.credential.idToken);
 }
-const signInWithPopup = async (a, p) => __native() ? signInWithCredential(a, await __nativeGoogle()) : __popupLogin(a, p);
+const __batas = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('Koneksi terlalu lama. Coba lagi.')), ms))]);
+const signInWithPopup = async (a, p) => __native() ? __batas(signInWithCredential(a, await __nativeGoogle()), 20000) : __popupLogin(a, p);
 const reauthenticateWithPopup = async (u, p) => __native() ? reauthenticateWithCredential(u, await __nativeGoogle()) : __popupReauth(u, p);
 
 const firebaseConfig = { 
@@ -9980,7 +10035,7 @@ window.doLogout = function() {
             window.__txListenUid = null;
             if (window.__deviceUnsub) { window.__deviceUnsub(); window.__deviceUnsub = null; }
             if (window.stopLinkedAccounts) window.stopLinkedAccounts();
-            if (currentUser && window.__currentDeviceId) { try { await updateDoc(doc(db, 'users', currentUser.uid, 'devices', window.__currentDeviceId), { active: false }); } catch(e) {} }
+            if (currentUser && window.__currentDeviceId) { try { await __batas(updateDoc(doc(db, 'users', currentUser.uid, 'devices', window.__currentDeviceId), { active: false }), 2500); } catch(e) {} }
             txs = []; deletedTxs = []; 
             
             localStorage.removeItem('last_uid_rhn'); 
