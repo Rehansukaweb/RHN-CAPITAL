@@ -1227,6 +1227,30 @@ body.ai-typing #page-ai .ai-chips{display:none}
 body.ai-typing #page-ai .ai-wrap{height:var(--ai-vh,calc(100dvh - 230px));min-height:0}
 #ai-msgs{touch-action:pan-y}
 </style>
+<script>
+/* APK: semua unduhan (PDF, Excel, CSV, backup, gambar) disimpan ke folder Dokumen lalu bisa dibuka/dibagikan */
+(function () {
+  var C = window.Capacitor;
+  if (!(C && C.isNativePlatform && C.isNativePlatform())) return;
+  var P = C.Plugins, proto = HTMLAnchorElement.prototype, click = proto.click, dispatch = proto.dispatchEvent;
+  function isFile(a) { return a.hasAttribute('download') && /^(blob|data):/.test(a.href); }
+  function save(a) {
+    var name = (a.download || 'file').replace(/[\\/:*?"<>|]+/g, '_');
+    fetch(a.href).then(function (r) { return r.blob(); }).then(function (blob) {
+      var fr = new FileReader();
+      fr.onload = async function () {
+        var opt = { path: name, data: fr.result.split(',')[1], directory: 'DOCUMENTS' }, res;
+        try { res = await P.Filesystem.writeFile(opt); }
+        catch (e) { opt.directory = 'CACHE'; res = await P.Filesystem.writeFile(opt); }
+        try { await P.Share.share({ title: name, files: [res.uri] }); } catch (e) {}
+      };
+      fr.readAsDataURL(blob);
+    }).catch(function (e) { alert('Gagal menyimpan file: ' + e.message); });
+  }
+  proto.click = function () { if (isFile(this)) return save(this); return click.apply(this, arguments); };
+  proto.dispatchEvent = function (ev) { if (ev.type === 'click' && isFile(this)) { save(this); return true; } return dispatch.apply(this, arguments); };
+})();
+</script>
 <script src="config.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <!-- Library QRIS & SweetAlert2 -->
@@ -4522,7 +4546,7 @@ html, body { overscroll-behavior-y: none !important; overscroll-behavior: none !
 /* Isolasi sesi: tab browser (website) TIDAK berbagi login dengan app terinstal (standalone) */
 (function(){
   try {
-    var isApp = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+    var isApp = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true || /RHNAPP/i.test(navigator.userAgent);
     window.__IS_APP_MODE = isApp;
     if (!isApp) {
       var keys = ['last_uid_rhn','local_pin_rhn'];
@@ -4646,8 +4670,8 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { 
   getAuth, initializeAuth, browserSessionPersistence, indexedDBLocalPersistence, browserLocalPersistence, browserPopupRedirectResolver, signInWithEmailAndPassword, createUserWithEmailAndPassword, 
   signOut, onAuthStateChanged, sendPasswordResetEmail, 
-  GoogleAuthProvider, signInWithPopup, updateProfile, 
-  deleteUser, reauthenticateWithCredential, reauthenticateWithPopup, EmailAuthProvider 
+  GoogleAuthProvider, signInWithPopup as __popupLogin, signInWithCredential, updateProfile, 
+  deleteUser, reauthenticateWithCredential, reauthenticateWithPopup as __popupReauth, EmailAuthProvider 
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 
 import { 
@@ -4655,6 +4679,17 @@ import {
   addDoc as __fsAddDoc, updateDoc as __fsUpdateDoc, deleteDoc as __fsDeleteDoc, onSnapshot, query, orderBy, where, limit,
   serverTimestamp, getDoc, setDoc as __fsSetDoc, collectionGroup, getDocs, getDocsFromServer, getDocFromCache, getCountFromServer, deleteField, writeBatch as __fsWriteBatch, increment, arrayUnion, waitForPendingWrites, enableNetwork, disableNetwork
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+// ==== LOGIN GOOGLE: di APK pakai akun Google bawaan HP, di web tetap popup ====
+const __native = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+async function __nativeGoogle() {
+    const g = window.Capacitor.Plugins.FirebaseAuthentication;
+    try { await g.signOut(); } catch (e) {}
+    const r = await g.signInWithGoogle({ useCredentialManager: false });
+    return GoogleAuthProvider.credential(r.credential.idToken);
+}
+const signInWithPopup = async (a, p) => __native() ? signInWithCredential(a, await __nativeGoogle()) : __popupLogin(a, p);
+const reauthenticateWithPopup = async (u, p) => __native() ? reauthenticateWithCredential(u, await __nativeGoogle()) : __popupReauth(u, p);
 
 const firebaseConfig = { 
   apiKey: "AIzaSyCz5VpicTxjLeUV-yyc_3QGnui3KrcN8sY", 
