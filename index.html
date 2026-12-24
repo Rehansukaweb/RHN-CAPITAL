@@ -1286,11 +1286,18 @@ body.ai-typing #page-ai .ai-wrap{height:var(--ai-vh,calc(100dvh - 230px));min-he
       d.setMinutes((n * 37) % 60);
       if (d <= now) continue;
       var m = PESAN[(n * 3) % PESAN.length];
-      list.push({ id: 2 + (n % 14), title: m[0], body: m[1], schedule: { at: d, allowWhileIdle: true } });
+      list.push({ id: 2 + (n % 14), title: m[0], body: m[1], largeBody: m[1], schedule: { at: d, allowWhileIdle: true } });
     }
     await LN.schedule({ notifications: list });
   }
-  function send(title, opts) { return LN.schedule({ notifications: [{ id: ++seq, title: String(title), body: String((opts && opts.body) || '') }] }); }
+  var terakhir = {};
+  function send(title, opts) {
+    var t = String(title), b = String((opts && opts.body) || ''), k = t + '|' + b;
+    if (Date.now() - (terakhir[k] || 0) < 15000) return Promise.resolve(); /* cegah notifikasi dobel */
+    terakhir[k] = Date.now();
+    /* largeBody: seluruh isi tampil saat notifikasi dibuka (diperluas) */
+    return LN.schedule({ notifications: [{ id: ++seq, title: t, body: b, largeBody: b }] });
+  }
   function N(title, opts) { send(title, opts).catch(function () {}); }
   Object.defineProperty(N, 'permission', { get: function () { return state; } });
   N.requestPermission = function () { return LN.requestPermissions().then(set); };
