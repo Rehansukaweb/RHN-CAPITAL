@@ -6489,11 +6489,13 @@ function subsResetToPlanStep() {
 window.checkSubscriptionStatus = function(uid) {
     if (window.__isAdmin) {
         document.getElementById('subscribe-screen').style.display = 'none';
+        document.getElementById('app-screen').style.visibility = '';
         return;
     }
     if (window.__subsUnsub) { window.__subsUnsub(); window.__subsUnsub = null; }
 
     window.__subsUnsub = onSnapshot(doc(db, 'users', uid), (snap) => {
+        document.getElementById('app-screen').style.visibility = '';
         const data = snap.exists() ? snap.data() : {};
         // FREE TRIAL 3 HARI (hanya jika dibuka dari APK terpasang): user baru (belum pernah trial & belum pernah berlangganan) otomatis dapat akses 3 hari
         const __isApk = /RHNAPP/i.test(navigator.userAgent || '') || !!window.RHNAPP || (function () { try { return localStorage.getItem('rhn_apk_dl') === '1'; } catch (e) { return false; } })();
@@ -6560,6 +6562,9 @@ window.checkSubscriptionStatus = function(uid) {
                     : 'Aktifkan langganan untuk lanjut memakai Arus Keuangan RHN CAPITAL sepenuhnya.';
             }
         }
+    }, (err) => {
+        console.error(err);
+        document.getElementById('app-screen').style.visibility = '';
     });
 };
 
@@ -10427,6 +10432,25 @@ window.showDailyWelcome = async function() {
     try { await window.rhnNotify(sapa + (nama ? ', ' + nama : '') + '! 👋', body, 'rhn-welcome'); } catch(e) { console.error(e); }
 };
 
+// Gerbang langganan: jangan sampai dashboard sempat tampil sebelum status diperiksa
+function rhnGateAwal() {
+    try {
+        const uid = currentUser ? currentUser.uid : localStorage.getItem('last_uid_rhn');
+        const admin = currentUser ? window.__isAdmin : localStorage.getItem('rhn_admin_cache') === '1';
+        if (!uid || admin) return;
+        const d = window.__subsLastData || JSON.parse(localStorage.getItem('rhn_subs_cache_' + uid) || 'null');
+        if (!d) { document.getElementById('app-screen').style.visibility = 'hidden'; return; }
+        if (d.subscriptionExpiry && new Date(d.subscriptionExpiry).getTime() > Date.now()) return;
+        if (d.subscriptionPending && !d.subscriptionLinkPending) {
+            ['subs-step-plans', 'subs-step-pay', 'subs-step-active', 'subs-step-link'].forEach(id => { document.getElementById(id).style.display = 'none'; });
+            document.getElementById('subs-step-pending').style.display = 'block';
+            document.getElementById('subs-pending-plan').textContent = d.subscriptionPending.planLabel || '-';
+            document.getElementById('subs-sub-text').textContent = 'Pembayaranmu sedang diverifikasi admin.';
+        }
+        document.getElementById('subscribe-screen').style.display = 'block';
+    } catch (e) { console.error(e); }
+}
+
 function unlockApp() { 
     try { const __ku = currentUser ? currentUser.uid : localStorage.getItem('last_uid_rhn'); if (__ku && localStorage.getItem('rhn_keep_off') !== '1') localStorage.setItem('rhn_keep_unlock', __ku); } catch (e) {}
     if (window.pinFocusInterval) {
@@ -10437,6 +10461,7 @@ function unlockApp() {
     // FIX: Memastikan Auth Screen ikut dihide saat berhasil unlock PIN.
     document.getElementById('auth-screen').style.display = 'none'; 
     document.getElementById('pin-screen').style.display = 'none'; 
+    rhnGateAwal();
     document.getElementById('app-screen').style.display = 'block'; 
     { const __spl = document.getElementById('splash-screen'); if (__spl) __spl.style.display = 'none'; }
     setLoading(false); 
