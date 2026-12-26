@@ -10923,8 +10923,7 @@ window.startAdminLive = function() {
       }, () => { L.unsub = null; L.err = true; L.snap = null; L.dirty = true; L.errAt = 0; });
     } catch (e) { L.unsub = null; L.err = true; L.dirty = true; }
   }
-  if (L.timer) return;
-  L.timer = setInterval(async () => {
+  const tick = async () => {
     if (L.busy || !L.dirty || document.hidden) return;
     const pg = document.getElementById('page-admin');
     if (!pg || !pg.classList.contains('active')) return;
@@ -10932,7 +10931,11 @@ window.startAdminLive = function() {
     if (L.err && Date.now() - L.errAt < 3000) return;
     L.dirty = L.err; L.errAt = Date.now(); L.busy = true;
     try { await window.loadAllUsersData(true, L.err ? null : L.snap); } catch (e) {} finally { L.busy = false; }
-  }, 1000);
+  };
+  // jalan sesaat setelah halaman Admin tampil
+  requestAnimationFrame(() => setTimeout(tick, 0));
+  if (L.timer) return;
+  L.timer = setInterval(tick, 1000);
   window.__admLiveKick = () => { L.dirty = true; };
 };
 window.__adminSig = function(uid, mode) {
@@ -19540,12 +19543,22 @@ if ('serviceWorker' in navigator) {
       else if(k==='x'){b.className='rhn-kp-x';b.innerHTML='&#9003;';b.setAttribute('aria-label','Hapus');}
       else b.textContent=k;
       b.addEventListener('mousedown',function(e){e.preventDefault();});
+      var prev=null,last=false;
+      function press(){
+        if(k==='x'){prev=inp.value;inp.value=inp.value.slice(0,-1);fire(inp);return;}
+        if(inp.value.length>=max)return;
+        prev=inp.value;inp.value=prev+k;
+        // digit terakhir diproses saat jari diangkat, agar sentuhan tidak tembus ke halaman di belakang
+        if(inp.value.length>=max){last=true;}else{fire(inp);}
+      }
+      b.addEventListener('pointerdown',function(e){if(k===''||e.button!==0)return;e.preventDefault();press();});
+      b.addEventListener('pointercancel',function(){if(prev===null)return;inp.value=prev;prev=null;last=false;fire(inp);});
       b.addEventListener('click',function(e){
         e.preventDefault();e.stopPropagation();
         if(k==='')return;
-        if(k==='x'){inp.value=inp.value.slice(0,-1);fire(inp);return;}
-        if(inp.value.length>=max)return;
-        inp.value=inp.value+k;fire(inp);
+        if(e.detail===0)press();
+        prev=null;
+        if(last){last=false;fire(inp);}
       });
       wrap.appendChild(b);
     });
@@ -19652,6 +19665,11 @@ if ('serviceWorker' in navigator) {
     panel.addEventListener('click',function(e){
       var b=e.target.closest('button');if(!b)return;
       e.preventDefault();e.stopPropagation();panelTouch=Date.now();
+      if(b.dataset.k==='done'||e.detail===0)press(b.dataset.k);
+    });
+    panel.addEventListener('pointerdown',function(e){
+      var b=e.target.closest('button');if(!b||e.button!==0||b.dataset.k==='done')return;
+      e.preventDefault();panelTouch=Date.now();
       press(b.dataset.k);
     });
     document.body.appendChild(panel);
@@ -19940,5 +19958,22 @@ body.rhn-kp-open .swal2-popup.opt-pop{min-height:0!important;}
 .swal2-popup.opt-pop:has(.rhn-kp) .swal2-actions{position:sticky;bottom:0;z-index:3;}
 .swal2-popup .swal2-styled.swal2-cancel[style*="var(--bg3)"],.swal2-popup .swal2-styled.swal2-deny[style*="var(--bg3)"],.swal2-popup .swal2-styled.swal2-confirm[style*="var(--bg3)"]{color:var(--text)!important;border:1px solid var(--border2)!important;}
 </style>
+<style id="rhn-instan">
+/* reaksi tombol langsung, tanpa transisi/jeda */
+html body button:active, html body .nav-btn:active, html body .kal-day:active,
+html body .rhn-kp button, html body #rhn-gkp button, html body .calc-btn { transition: none !important; }
+html body .nav .nav-btn, html body .nav .nav-btn svg { transition: none !important; animation: none !important; }
+html body .page.active, html body .t-btn.active, html body .p-btn.active { animation: none !important; }
+</style>
+<script id="rhn-instan-calc">
+/* tombol kalkulator: diproses saat disentuh */
+document.addEventListener('pointerdown',function(e){
+  var b=e.target.closest&&e.target.closest('.calc-btn');
+  if(b&&e.button===0)b.click();
+},true);
+document.addEventListener('click',function(e){
+  if(e.isTrusted&&e.detail>0&&e.target.closest&&e.target.closest('.calc-btn')){e.preventDefault();e.stopImmediatePropagation();}
+},true);
+</script>
 </body>
 </html>
