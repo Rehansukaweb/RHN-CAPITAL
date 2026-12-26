@@ -14106,7 +14106,7 @@ window.switchPage = function(p) {
   // data/chart di-render. Hasilnya: sentuhan tombol terasa instan, isi datanya menyusul.
   if (window.__spRaf1) cancelAnimationFrame(window.__spRaf1);
   if (window.__spRaf2) cancelAnimationFrame(window.__spRaf2);
-  window.__spRaf1 = requestAnimationFrame(() => { window.__spRaf2 = requestAnimationFrame(refreshAll); });
+  (window.__refreshNow || window.refreshAll)(); // isi halaman diproses saat itu juga
 };
 
 // ===== AI ANALIS KEUANGAN (Gemini) =====
@@ -17873,6 +17873,7 @@ window.refreshAll = function() {
 
 (function() {
     const orig = window.refreshAll; let last = 0, tm = null;
+    window.__refreshNow = orig;
     window.refreshAll = function() {
         const n = Date.now();
         if (n - last >= 80) { last = n; if (tm) { clearTimeout(tm); tm = null; } return orig(); }
@@ -19962,8 +19963,11 @@ body.rhn-kp-open .swal2-popup.opt-pop{min-height:0!important;}
 /* reaksi tombol langsung, tanpa transisi/jeda */
 html body button:active, html body .nav-btn:active, html body .kal-day:active,
 html body .rhn-kp button, html body #rhn-gkp button, html body .calc-btn { transition: none !important; }
-html body .nav .nav-btn, html body .nav .nav-btn svg { transition: none !important; animation: none !important; }
-html body .page.active, html body .t-btn.active, html body .p-btn.active { animation: none !important; }
+html body .nav .nav-btn { transition: color .12s ease-out !important; animation: none !important; }
+html body .nav .nav-btn svg { transition: transform .14s ease-out !important; }
+html body .t-btn.active, html body .p-btn.active { animation: none !important; }
+/* pindah halaman langsung, tanpa efek */
+html body .page.active { animation: none !important; }
 </style>
 <script id="rhn-instan-calc">
 /* tombol kalkulator: diproses saat disentuh */
