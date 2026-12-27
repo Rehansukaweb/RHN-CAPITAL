@@ -20005,6 +20005,8 @@ html body .ai-m { animation: none !important; }
 html body #page-dashboard.page:not(.active), html body #page-harian.page:not(.active), html body #page-mingguan.page:not(.active), html body #page-bulanan.page:not(.active), html body #page-tahunan.page:not(.active), html body #page-riwayat.page:not(.active), html body #page-hutang.page:not(.active), html body #page-kalender.page:not(.active) { display: block !important; content-visibility: hidden; visibility: hidden; position: absolute; left: 0; right: 0; height: 0; overflow: hidden; pointer-events: none; margin-top: 0; margin-bottom: 0; animation: none !important; }
 /* daftar catatan digambar lengkap, tidak menyusul saat digulir */
 html body .recent-item { content-visibility: visible !important; }
+/* halaman tidak dijadikan satu lapisan gambar raksasa (penyebab layar hitam saat digulir) */
+html body .page, html body .page.active { will-change: auto !important; }
 /* pindah halaman langsung, tanpa efek */
 html body .page.active { animation: none !important; }
 /* IB, Konsultan, Hutang, Kalender: warna sama dengan Dashboard-Riwayat */
