@@ -1,14 +1,6 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
-<link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
-<link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js">
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js">
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js">
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js">
 <meta name="color-scheme" content="dark light">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, shrink-to-fit=no">
 <title>Arus Keuangan | RHN CAPITAL</title>
@@ -14106,7 +14098,7 @@ window.switchPage = function(p) {
   document.getElementById('page-' + p).classList.add('active'); 
   const idx = pages.indexOf(p); 
   if (idx !== -1 && navBtns[idx]) { navBtns[idx].classList.add('active'); } 
-  activePage = p; if (p === 'admin' && typeof window.startAdminLive === 'function') { window.startAdminLive(); } if (p === 'ib' && typeof window.renderIBPage === 'function') { const r = document.getElementById('ib-root'); if (r && r.firstChild) setTimeout(window.renderIBPage, 60); else window.renderIBPage(); } if (p === 'pengaturan' && typeof window.refreshSettingsIB === 'function') window.refreshSettingsIB(); if (p === 'pengaturan') { try { window.rhnAutoDlSync(); } catch (e) {} } 
+  activePage = p; if (p === 'admin' && typeof window.startAdminLive === 'function') { window.startAdminLive(); } if (p === 'ib' && typeof window.renderIBPage === 'function') window.renderIBPage(); if (p === 'pengaturan' && typeof window.refreshSettingsIB === 'function') window.refreshSettingsIB(); if (p === 'pengaturan') { try { window.rhnAutoDlSync(); } catch (e) {} } 
   // PENTING: pakai DOUBLE requestAnimationFrame, bukan 1x. Kenapa: 1x rAF TIDAK menjamin
   // browser sudah sempat menggambar (paint) perubahan class (tombol aktif, halaman baru
   // muncul) sebelum callback jalan — kalau refreshAll() berat (rebuild chart, dst), semuanya
@@ -14116,12 +14108,7 @@ window.switchPage = function(p) {
   // data/chart di-render. Hasilnya: sentuhan tombol terasa instan, isi datanya menyusul.
   // Isi dirender di frame yang SAMA dengan halaman tampil: tidak ada jeda kosong / lompatan data
   window.scrollTo({ top: 0, behavior: 'instant' });
-  cancelAnimationFrame(window.__spRaf1); clearTimeout(window.__spT);
-  if (!(window.__isFresh && window.__isFresh(p))) {
-    const isi = () => { try { (window.__refreshNow || window.refreshAll)(); } catch (e) { console.error(e); } };
-    if (window.__siap && window.__siap(p)) window.__spRaf1 = requestAnimationFrame(() => { window.__spT = setTimeout(isi, 0); });
-    else isi();
-  }
+  if (!(window.__isFresh && window.__isFresh(p))) { try { (window.__refreshNow || window.refreshAll)(); } catch (e) { console.error(e); } }
   if (window.__tampilHalus) window.__tampilHalus(p, idx - oldIdx);
   window.__lastTap = Date.now();
 };
@@ -17891,11 +17878,9 @@ window.refreshAll = function() {
 (function() {
     const orig = window.refreshAll; let last = 0, tm = null;
     // catat halaman mana yang isinya sudah terbaru, agar tidak diproses ulang saat dibuka
-    let ver = 0, dv = 0; const done = {}, isiData = {};
-    const dkey = () => dv + '|' + new Date().toDateString();
-    window.__siap = (pg) => isiData[pg] === dkey();
+    let ver = 0; const done = {};
     const key = () => ver + '|' + new Date().toDateString();
-    const fresh = () => { orig(); done[activePage] = key(); isiData[activePage] = dkey(); };
+    const fresh = () => { orig(); done[activePage] = key(); };
     window.__isFresh = (pg) => done[pg] === key();
     window.__refreshNow = fresh;
     const touched = (e) => { if (!(e.target.closest && e.target.closest('.nav'))) ver++; };
@@ -17904,24 +17889,24 @@ window.refreshAll = function() {
     let warmT = null;
     const warm = () => {
         clearTimeout(warmT);
-        const jobs = [['dashboard', () => { renderMetrics(); renderList(document.getElementById('recent-list'), txs.sort((a,b) => new Date(b.date) - new Date(a.date)).slice(0, 10)); renderWalletBalances(); renderSavings(); }], ['harian', () => renderDaily()], ['mingguan', () => renderWeekly()], ['bulanan', () => renderMonthly()], ['tahunan', () => renderYearly()], ['riwayat', () => renderAll()], ['kalender', () => window.renderKalender && window.renderKalender(txs)], ['hutang', () => window.renderHutangPage && window.renderHutangPage(true)], ['ib', () => window.renderIBPage && window.renderIBPage()], ['ai', () => { aiGreet(); aiCtxCached(); }]];
+        const jobs = [['harian', () => renderDaily()], ['mingguan', () => renderWeekly()], ['bulanan', () => renderMonthly()], ['tahunan', () => renderYearly()], ['riwayat', () => renderAll()], ['kalender', () => window.renderKalender && window.renderKalender(txs)], ['hutang', () => window.renderHutangPage && window.renderHutangPage(true)], ['ib', () => window.renderIBPage && window.renderIBPage()], ['ai', () => { aiGreet(); aiCtxCached(); }]];
         const next = () => {
             if (!jobs.length) return;
             if (document.hidden || Date.now() - (window.__lastTap || 0) < 400) { warmT = setTimeout(next, 400); return; }
             const [pg, fn] = jobs.shift();
-            if (pg !== activePage) { try { fn(); done[pg] = key(); isiData[pg] = dkey(); } catch (e) {} }
-            warmT = setTimeout(next, 8);
+            if (pg !== activePage) { try { fn(); done[pg] = key(); } catch (e) {} }
+            warmT = setTimeout(next, 30);
         };
-        warmT = setTimeout(next, 40);
+        warmT = setTimeout(next, 200);
     };
     document.addEventListener('pointerdown', () => { window.__lastTap = Date.now(); }, { capture: true, passive: true });
     window.refreshAll = function() {
-        ver++; dv++;
+        ver++;
         warm();
         const n = Date.now();
-        if (n - last >= 32) { last = n; if (tm) { clearTimeout(tm); tm = null; } return fresh(); }
+        if (n - last >= 80) { last = n; if (tm) { clearTimeout(tm); tm = null; } return fresh(); }
         if (tm) return;
-        tm = setTimeout(function() { tm = null; last = Date.now(); fresh(); }, 32 - (n - last));
+        tm = setTimeout(function() { tm = null; last = Date.now(); fresh(); }, 80 - (n - last));
     };
 })();
 
@@ -19472,7 +19457,7 @@ if ('serviceWorker' in navigator) {
     var p=document.getElementById('page-hutang');if(!p)return;
     var was=false;new MutationObserver(function(){var on=p.classList.contains('active');if(on===was)return;was=on;if(!on)return;
       // tampilkan halaman dulu, baru perbarui isinya
-      var h=document.getElementById('hutang-root');if(!h||!h.firstChild)render(true);requestAnimationFrame(function(){setTimeout(function(){if(!p.classList.contains('active'))return;render(true);sync(false).then(function(ch){if(ch&&p.classList.contains('active')&&!document.activeElement.closest('#hutang-root'))render();});},0);});}).observe(p,{attributes:true,attributeFilter:['class']});
+      render(true);requestAnimationFrame(function(){setTimeout(function(){if(!p.classList.contains('active'))return;sync(false).then(function(ch){if(ch&&p.classList.contains('active')&&!document.activeElement.closest('#hutang-root'))render();});},0);});}).observe(p,{attributes:true,attributeFilter:['class']});
     if(p.classList.contains('active'))render();
     setInterval(function(){if(!p.classList.contains('active')||document.visibilityState==='hidden'||!window.hutangCloud||!window.hutangCloud.links().length)return;sync(false).then(function(ch){if(ch&&p.classList.contains('active')&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#hutang-root')))render();});},30000);
     var tries=0,iv=setInterval(function(){tries++;if(window.hutangCloud&&window.hutangCloud.uid()){clearInterval(iv);sync(true).then(function(ch){if(ch&&p.classList.contains('active'))render();});}else if(tries>60)clearInterval(iv);},1000);
@@ -20050,8 +20035,8 @@ document.addEventListener('click',function(e){
     if(window.Chart&&Chart.instances)Object.values(Chart.instances).forEach(function(c){if(c.canvas&&el.contains(c.canvas)){try{c.resize();}catch(e){}}});
     if(anim){anim.cancel();anim=null;}
     if(!el.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-    var x=arah<0?-8:8;
-    anim=el.animate([{opacity:.6,transform:'translate3d('+x+'px,0,0)'},{opacity:1,transform:'translate3d(0,0,0)'}],{duration:120,easing:'cubic-bezier(.22,1,.36,1)'});
+    var x=arah<0?-14:14;
+    anim=el.animate([{opacity:.25,transform:'translate3d('+x+'px,0,0)'},{opacity:1,transform:'translate3d(0,0,0)'}],{duration:200,easing:'cubic-bezier(.22,1,.36,1)'});
   };
 })();
 </script>
@@ -20060,11 +20045,11 @@ document.addEventListener('click',function(e){
 (function(){
   var b=null,x=0,y=0;
   function btnOf(e){return e.target.closest&&e.target.closest('.nav .nav-btn');}
-  var t=0;function stop(){b=null;clearTimeout(t);}
+  function stop(){b=null;}
   function go(){var n=b;stop();if(n)n.click();}
   document.addEventListener('pointerdown',function(e){
     stop();var n=btnOf(e);if(!n||!e.isPrimary||e.button!==0)return;
-    b=n;x=e.clientX;y=e.clientY;t=setTimeout(go,60); // ditahan sebentar utk membedakan geseran; angkat lebih cepat = langsung jalan
+    b=n;x=e.clientX;y=e.clientY; // baru dijalankan saat jari diangkat tanpa bergeser
   },true);
   document.addEventListener('pointermove',function(e){if(b&&Math.abs(e.clientX-x)+Math.abs(e.clientY-y)>6)stop();},true);
   document.addEventListener('pointercancel',stop,true);
