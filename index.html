@@ -19996,9 +19996,11 @@ body.rhn-kp-open .swal2-popup.opt-pop{min-height:0!important;}
 /* reaksi tombol langsung, tanpa transisi/jeda */
 html body button:active, html body .nav-btn:active, html body .kal-day:active,
 html body .rhn-kp button, html body #rhn-gkp button, html body .calc-btn { transition: none !important; }
-html body .nav .nav-btn { transition: color .12s ease-out !important; animation: none !important; }
-html body .nav .nav-btn svg { transition: transform .14s ease-out !important; }
+html body .nav .nav-btn { transition: none !important; animation: none !important; }
+html body .nav .nav-btn svg { transition: none !important; }
 html body .t-btn.active, html body .p-btn.active { animation: none !important; }
+/* gelembung chat Konsultan tidak memudar ulang saat halaman dibuka */
+html body .ai-m { animation: none !important; }
 /* pindah halaman langsung, tanpa efek */
 html body .page.active { animation: none !important; }
 /* IB, Konsultan, Hutang, Kalender: warna sama dengan Dashboard-Riwayat */
@@ -20013,6 +20015,25 @@ document.addEventListener('pointerdown',function(e){
 document.addEventListener('click',function(e){
   if(e.isTrusted&&e.detail>0&&e.target.closest&&e.target.closest('.calc-btn')){e.preventDefault();e.stopImmediatePropagation();}
 },true);
+</script>
+<script id="rhn-instan-nav">
+/* menu bawah: pindah begitu disentuh; kalau ternyata digeser, kembali ke halaman semula */
+(function(){
+  var back=null;
+  function btnOf(e){return e.target.closest&&e.target.closest('.nav .nav-btn');}
+  document.addEventListener('pointerdown',function(e){
+    var b=btnOf(e);if(!b||!e.isPrimary||e.button!==0)return;
+    var pg=document.querySelector('.page.active');
+    back=pg?pg.id.replace('page-',''):null;
+    b.click();
+  },true);
+  document.addEventListener('pointercancel',function(){if(back&&window.switchPage)window.switchPage(back);back=null;},true);
+  document.addEventListener('pointerup',function(){back=null;},true);
+  // klik bawaan saat jari diangkat diabaikan agar tidak dijalankan dua kali
+  document.addEventListener('click',function(e){
+    if(e.isTrusted&&e.detail>0&&btnOf(e)){e.preventDefault();e.stopImmediatePropagation();}
+  },true);
+})();
 </script>
 </body>
 </html>
