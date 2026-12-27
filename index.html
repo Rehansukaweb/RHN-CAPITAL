@@ -14098,7 +14098,7 @@ window.switchPage = function(p) {
   document.getElementById('page-' + p).classList.add('active'); 
   const idx = pages.indexOf(p); 
   if (idx !== -1 && navBtns[idx]) { navBtns[idx].classList.add('active'); } 
-  activePage = p; if (p === 'admin' && typeof window.startAdminLive === 'function') { window.startAdminLive(); } if (p === 'ib' && typeof window.renderIBPage === 'function') window.renderIBPage(); if (p === 'pengaturan' && typeof window.refreshSettingsIB === 'function') window.refreshSettingsIB(); if (p === 'pengaturan') { try { window.rhnAutoDlSync(); } catch (e) {} } 
+  activePage = p; if (p === 'admin' && typeof window.startAdminLive === 'function') { window.startAdminLive(); } if (p === 'ib' && typeof window.renderIBPage === 'function') { const r = document.getElementById('ib-root'); if (r && r.firstChild) setTimeout(window.renderIBPage, 60); else window.renderIBPage(); } if (p === 'pengaturan' && typeof window.refreshSettingsIB === 'function') window.refreshSettingsIB(); if (p === 'pengaturan') { try { window.rhnAutoDlSync(); } catch (e) {} } 
   // PENTING: pakai DOUBLE requestAnimationFrame, bukan 1x. Kenapa: 1x rAF TIDAK menjamin
   // browser sudah sempat menggambar (paint) perubahan class (tombol aktif, halaman baru
   // muncul) sebelum callback jalan — kalau refreshAll() berat (rebuild chart, dst), semuanya
@@ -14108,7 +14108,12 @@ window.switchPage = function(p) {
   // data/chart di-render. Hasilnya: sentuhan tombol terasa instan, isi datanya menyusul.
   // Isi dirender di frame yang SAMA dengan halaman tampil: tidak ada jeda kosong / lompatan data
   window.scrollTo({ top: 0, behavior: 'instant' });
-  if (!(window.__isFresh && window.__isFresh(p))) { try { (window.__refreshNow || window.refreshAll)(); } catch (e) { console.error(e); } }
+  cancelAnimationFrame(window.__spRaf1); clearTimeout(window.__spT);
+  if (!(window.__isFresh && window.__isFresh(p))) {
+    const isi = () => { try { (window.__refreshNow || window.refreshAll)(); } catch (e) { console.error(e); } };
+    if (window.__siap && window.__siap(p)) window.__spRaf1 = requestAnimationFrame(() => { window.__spT = setTimeout(isi, 0); });
+    else isi();
+  }
   if (window.__tampilHalus) window.__tampilHalus(p, idx - oldIdx);
   window.__lastTap = Date.now();
 };
@@ -17878,9 +17883,11 @@ window.refreshAll = function() {
 (function() {
     const orig = window.refreshAll; let last = 0, tm = null;
     // catat halaman mana yang isinya sudah terbaru, agar tidak diproses ulang saat dibuka
-    let ver = 0; const done = {};
+    let ver = 0, dv = 0; const done = {}, isiData = {};
+    const dkey = () => dv + '|' + new Date().toDateString();
+    window.__siap = (pg) => isiData[pg] === dkey();
     const key = () => ver + '|' + new Date().toDateString();
-    const fresh = () => { orig(); done[activePage] = key(); };
+    const fresh = () => { orig(); done[activePage] = key(); isiData[activePage] = dkey(); };
     window.__isFresh = (pg) => done[pg] === key();
     window.__refreshNow = fresh;
     const touched = (e) => { if (!(e.target.closest && e.target.closest('.nav'))) ver++; };
@@ -17889,19 +17896,19 @@ window.refreshAll = function() {
     let warmT = null;
     const warm = () => {
         clearTimeout(warmT);
-        const jobs = [['harian', () => renderDaily()], ['mingguan', () => renderWeekly()], ['bulanan', () => renderMonthly()], ['tahunan', () => renderYearly()], ['riwayat', () => renderAll()], ['kalender', () => window.renderKalender && window.renderKalender(txs)], ['hutang', () => window.renderHutangPage && window.renderHutangPage(true)], ['ib', () => window.renderIBPage && window.renderIBPage()], ['ai', () => { aiGreet(); aiCtxCached(); }]];
+        const jobs = [['dashboard', () => { renderMetrics(); renderList(document.getElementById('recent-list'), txs.sort((a,b) => new Date(b.date) - new Date(a.date)).slice(0, 10)); renderWalletBalances(); renderSavings(); }], ['harian', () => renderDaily()], ['mingguan', () => renderWeekly()], ['bulanan', () => renderMonthly()], ['tahunan', () => renderYearly()], ['riwayat', () => renderAll()], ['kalender', () => window.renderKalender && window.renderKalender(txs)], ['hutang', () => window.renderHutangPage && window.renderHutangPage(true)], ['ib', () => window.renderIBPage && window.renderIBPage()], ['ai', () => { aiGreet(); aiCtxCached(); }]];
         const next = () => {
             if (!jobs.length) return;
             if (document.hidden || Date.now() - (window.__lastTap || 0) < 400) { warmT = setTimeout(next, 400); return; }
             const [pg, fn] = jobs.shift();
-            if (pg !== activePage) { try { fn(); done[pg] = key(); } catch (e) {} }
+            if (pg !== activePage) { try { fn(); done[pg] = key(); isiData[pg] = dkey(); } catch (e) {} }
             warmT = setTimeout(next, 30);
         };
         warmT = setTimeout(next, 200);
     };
     document.addEventListener('pointerdown', () => { window.__lastTap = Date.now(); }, { capture: true, passive: true });
     window.refreshAll = function() {
-        ver++;
+        ver++; dv++;
         warm();
         const n = Date.now();
         if (n - last >= 80) { last = n; if (tm) { clearTimeout(tm); tm = null; } return fresh(); }
@@ -19457,7 +19464,7 @@ if ('serviceWorker' in navigator) {
     var p=document.getElementById('page-hutang');if(!p)return;
     var was=false;new MutationObserver(function(){var on=p.classList.contains('active');if(on===was)return;was=on;if(!on)return;
       // tampilkan halaman dulu, baru perbarui isinya
-      render(true);requestAnimationFrame(function(){setTimeout(function(){if(!p.classList.contains('active'))return;sync(false).then(function(ch){if(ch&&p.classList.contains('active')&&!document.activeElement.closest('#hutang-root'))render();});},0);});}).observe(p,{attributes:true,attributeFilter:['class']});
+      var h=document.getElementById('hutang-root');if(!h||!h.firstChild)render(true);requestAnimationFrame(function(){setTimeout(function(){if(!p.classList.contains('active'))return;render(true);sync(false).then(function(ch){if(ch&&p.classList.contains('active')&&!document.activeElement.closest('#hutang-root'))render();});},0);});}).observe(p,{attributes:true,attributeFilter:['class']});
     if(p.classList.contains('active'))render();
     setInterval(function(){if(!p.classList.contains('active')||document.visibilityState==='hidden'||!window.hutangCloud||!window.hutangCloud.links().length)return;sync(false).then(function(ch){if(ch&&p.classList.contains('active')&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#hutang-root')))render();});},30000);
     var tries=0,iv=setInterval(function(){tries++;if(window.hutangCloud&&window.hutangCloud.uid()){clearInterval(iv);sync(true).then(function(ch){if(ch&&p.classList.contains('active'))render();});}else if(tries>60)clearInterval(iv);},1000);
@@ -20035,9 +20042,46 @@ document.addEventListener('click',function(e){
     if(window.Chart&&Chart.instances)Object.values(Chart.instances).forEach(function(c){if(c.canvas&&el.contains(c.canvas)){try{c.resize();}catch(e){}}});
     if(anim){anim.cancel();anim=null;}
     if(!el.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-    var x=arah<0?-14:14;
-    anim=el.animate([{opacity:.25,transform:'translate3d('+x+'px,0,0)'},{opacity:1,transform:'translate3d(0,0,0)'}],{duration:200,easing:'cubic-bezier(.22,1,.36,1)'});
+    var g=window.__geser,x=(arah<0?-1:1)*(g?36:6);
+    anim=el.animate([{opacity:g?.5:.75,transform:'translate3d('+x+'px,0,0)'},{opacity:1,transform:'translate3d(0,0,0)'}],{duration:g?170:90,easing:'cubic-bezier(.2,.8,.2,1)'});
   };
+})();
+</script>
+<style id="rhn-geser-css">.main .page{touch-action:pan-y pinch-zoom}</style>
+<script id="rhn-geser-halaman">
+/* geser isi halaman kiri/kanan = pindah menu; gulir atas-bawah tetap bawaan HP */
+(function(){
+  var el=null,x=0,y=0,dx=0,t=0,arah=false,raf=0;
+  function menu(){return [].filter.call(document.querySelectorAll('.nav .nav-btn'),function(b){return b.getClientRects().length;});}
+  function sebelah(){var m=menu(),i=m.findIndex(function(b){return b.classList.contains('active');});return i<0?null:m[i+(dx<0?1:-1)];}
+  function tabelGeser(n,p){for(;n&&n!==p;n=n.parentElement){if(n.scrollWidth>n.clientWidth+2&&/auto|scroll/.test(getComputedStyle(n).overflowX))return true;}return false;}
+  function balik(){
+    if(!el)return;var e=el,dari=e.style.transform;el=null;cancelAnimationFrame(raf);e.style.transform='';
+    if(dari&&e.animate)e.animate([{transform:dari},{transform:'translate3d(0,0,0)'}],{duration:150,easing:'cubic-bezier(.2,.8,.2,1)'});
+  }
+  document.addEventListener('touchstart',function(ev){
+    balik();if(ev.touches.length!==1)return;
+    var n=ev.target,u=ev.touches[0],p=n.closest&&n.closest('.main .page.active');
+    if(!p||u.clientX<24||u.clientX>innerWidth-24||n.closest('input,textarea,select')||tabelGeser(n,p))return;
+    el=p;x=u.clientX;y=u.clientY;dx=0;arah=false;t=performance.now();
+  },{passive:true});
+  document.addEventListener('touchmove',function(ev){
+    if(!el)return;if(ev.touches.length!==1){balik();return;}
+    var u=ev.touches[0],ax=u.clientX-x,ay=u.clientY-y;
+    if(!arah){if(Math.abs(ax)<9&&Math.abs(ay)<9)return;if(Math.abs(ax)<Math.abs(ay)*1.4){el=null;return;}arah=true;}
+    dx=ax;var k=sebelah()?.35:.08;
+    cancelAnimationFrame(raf);raf=requestAnimationFrame(function(){if(el)el.style.transform='translate3d('+(dx*k)+'px,0,0)';});
+  },{passive:true});
+  document.addEventListener('touchend',function(){
+    if(!el)return;
+    var v=Math.abs(dx)/(performance.now()-t),cukup=arah&&(Math.abs(dx)>Math.min(80,innerWidth*.2)||(Math.abs(dx)>30&&v>.45));
+    var tuju=cukup?sebelah():null;if(!tuju){balik();return;}
+    cancelAnimationFrame(raf);el.style.transform='';el=null;
+    window.__geser=true;try{tuju.click();}finally{window.__geser=false;}
+  },{passive:true});
+  document.addEventListener('touchcancel',balik,{passive:true});
+  /* selama digulir, penyiapan data di latar ditunda agar gulir tidak patah */
+  addEventListener('scroll',function(){window.__lastTap=Date.now();},{passive:true,capture:true});
 })();
 </script>
 <script id="rhn-instan-nav">
@@ -20045,14 +20089,15 @@ document.addEventListener('click',function(e){
 (function(){
   var b=null,x=0,y=0;
   function btnOf(e){return e.target.closest&&e.target.closest('.nav .nav-btn');}
-  function stop(){b=null;}
+  var t=0;function stop(){b=null;clearTimeout(t);}
   function go(){var n=b;stop();if(n)n.click();}
   document.addEventListener('pointerdown',function(e){
     stop();var n=btnOf(e);if(!n||!e.isPrimary||e.button!==0)return;
-    b=n;x=e.clientX;y=e.clientY; // baru dijalankan saat jari diangkat tanpa bergeser
+    b=n;x=e.clientX;y=e.clientY;t=setTimeout(go,90); // ditahan sebentar utk membedakan geseran; angkat lebih cepat = langsung jalan
   },true);
   document.addEventListener('pointermove',function(e){if(b&&Math.abs(e.clientX-x)+Math.abs(e.clientY-y)>6)stop();},true);
   document.addEventListener('pointercancel',stop,true);
+  document.addEventListener('scroll',function(){clearTimeout(t);},true);
   document.addEventListener('pointerup',go,true);
   document.addEventListener('click',function(e){
     if(e.isTrusted&&e.detail>0&&btnOf(e)){e.preventDefault();e.stopImmediatePropagation();}
