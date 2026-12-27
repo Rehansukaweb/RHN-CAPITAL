@@ -20001,6 +20001,8 @@ html body .nav .nav-btn svg { transition: none !important; }
 html body .t-btn.active, html body .p-btn.active { animation: none !important; }
 /* gelembung chat Konsultan tidak memudar ulang saat halaman dibuka */
 html body .ai-m { animation: none !important; }
+/* Hutang & Kalender tetap tersusun saat tersembunyi, jadi tinggal ditampilkan */
+html body #page-hutang.page:not(.active), html body #page-kalender.page:not(.active) { display: block !important; content-visibility: hidden; visibility: hidden; position: absolute; left: 0; right: 0; height: 0; overflow: hidden; pointer-events: none; margin-top: 0; margin-bottom: 0; animation: none !important; }
 /* pindah halaman langsung, tanpa efek */
 html body .page.active { animation: none !important; }
 /* IB, Konsultan, Hutang, Kalender: warna sama dengan Dashboard-Riwayat */
@@ -20017,19 +20019,19 @@ document.addEventListener('click',function(e){
 },true);
 </script>
 <script id="rhn-instan-nav">
-/* menu bawah: pindah begitu disentuh; kalau ternyata digeser, kembali ke halaman semula */
+/* menu bawah: ketukan langsung pindah, geseran tidak memindahkan halaman */
 (function(){
-  var back=null;
+  var b=null,x=0,y=0,t=null;
   function btnOf(e){return e.target.closest&&e.target.closest('.nav .nav-btn');}
+  function stop(){clearTimeout(t);b=null;}
+  function go(){var n=b;stop();if(n)n.click();}
   document.addEventListener('pointerdown',function(e){
-    var b=btnOf(e);if(!b||!e.isPrimary||e.button!==0)return;
-    var pg=document.querySelector('.page.active');
-    back=pg?pg.id.replace('page-',''):null;
-    b.click();
+    stop();var n=btnOf(e);if(!n||!e.isPrimary||e.button!==0)return;
+    b=n;x=e.clientX;y=e.clientY;t=setTimeout(go,60);
   },true);
-  document.addEventListener('pointercancel',function(){if(back&&window.switchPage)window.switchPage(back);back=null;},true);
-  document.addEventListener('pointerup',function(){back=null;},true);
-  // klik bawaan saat jari diangkat diabaikan agar tidak dijalankan dua kali
+  document.addEventListener('pointermove',function(e){if(b&&Math.abs(e.clientX-x)+Math.abs(e.clientY-y)>6)stop();},true);
+  document.addEventListener('pointercancel',stop,true);
+  document.addEventListener('pointerup',go,true);
   document.addEventListener('click',function(e){
     if(e.isTrusted&&e.detail>0&&btnOf(e)){e.preventDefault();e.stopImmediatePropagation();}
   },true);
