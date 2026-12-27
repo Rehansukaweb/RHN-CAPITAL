@@ -14098,7 +14098,7 @@ window.switchPage = function(p) {
   document.getElementById('page-' + p).classList.add('active'); 
   const idx = pages.indexOf(p); 
   if (idx !== -1 && navBtns[idx]) { navBtns[idx].classList.add('active'); } 
-  activePage = p; if (p === 'admin' && typeof window.startAdminLive === 'function') { window.startAdminLive(); if (window.__admLive) window.__admLive.dirty = true; } if (p === 'ib' && typeof window.renderIBPage === 'function') window.renderIBPage(); if (p === 'pengaturan' && typeof window.refreshSettingsIB === 'function') window.refreshSettingsIB(); if (p === 'pengaturan') { try { window.rhnAutoDlSync(); } catch (e) {} } 
+  activePage = p; if (p === 'admin' && typeof window.startAdminLive === 'function') { window.startAdminLive(); } if (p === 'ib' && typeof window.renderIBPage === 'function') window.renderIBPage(); if (p === 'pengaturan' && typeof window.refreshSettingsIB === 'function') window.refreshSettingsIB(); if (p === 'pengaturan') { try { window.rhnAutoDlSync(); } catch (e) {} } 
   // PENTING: pakai DOUBLE requestAnimationFrame, bukan 1x. Kenapa: 1x rAF TIDAK menjamin
   // browser sudah sempat menggambar (paint) perubahan class (tombol aktif, halaman baru
   // muncul) sebelum callback jalan — kalau refreshAll() berat (rebuild chart, dst), semuanya
@@ -14110,7 +14110,7 @@ window.switchPage = function(p) {
   if (window.__spRaf2) cancelAnimationFrame(window.__spRaf2);
   // halaman tampil dulu (digambar browser), baru isinya diperbarui
   clearTimeout(window.__spT);
-  window.__spRaf1 = requestAnimationFrame(() => { window.__spT = setTimeout(window.__refreshNow || window.refreshAll, 0); });
+  if (!(window.__isFresh && window.__isFresh(p))) window.__spRaf1 = requestAnimationFrame(() => { window.__spT = setTimeout(window.__refreshNow || window.refreshAll, 0); });
   window.__lastTap = Date.now();
 };
 
@@ -17878,7 +17878,14 @@ window.refreshAll = function() {
 
 (function() {
     const orig = window.refreshAll; let last = 0, tm = null;
-    window.__refreshNow = orig;
+    // catat halaman mana yang isinya sudah terbaru, agar tidak diproses ulang saat dibuka
+    let ver = 0; const done = {};
+    const key = () => ver + '|' + new Date().toDateString();
+    const fresh = () => { orig(); done[activePage] = key(); };
+    window.__isFresh = (pg) => done[pg] === key();
+    window.__refreshNow = fresh;
+    const touched = (e) => { if (!(e.target.closest && e.target.closest('.nav'))) ver++; };
+    ['pointerdown', 'input', 'change'].forEach(t => document.addEventListener(t, touched, { capture: true, passive: true }));
     // siapkan isi halaman yang belum dibuka saat aplikasi sedang santai
     let warmT = null;
     const warm = () => {
@@ -17888,18 +17895,19 @@ window.refreshAll = function() {
             if (!jobs.length) return;
             if (document.hidden || Date.now() - (window.__lastTap || 0) < 400) { warmT = setTimeout(next, 400); return; }
             const [pg, fn] = jobs.shift();
-            if (pg !== activePage) { try { fn(); } catch (e) {} }
+            if (pg !== activePage) { try { fn(); done[pg] = key(); } catch (e) {} }
             warmT = setTimeout(next, 30);
         };
         warmT = setTimeout(next, 200);
     };
     document.addEventListener('pointerdown', () => { window.__lastTap = Date.now(); }, { capture: true, passive: true });
     window.refreshAll = function() {
+        ver++;
         warm();
         const n = Date.now();
-        if (n - last >= 80) { last = n; if (tm) { clearTimeout(tm); tm = null; } return orig(); }
+        if (n - last >= 80) { last = n; if (tm) { clearTimeout(tm); tm = null; } return fresh(); }
         if (tm) return;
-        tm = setTimeout(function() { tm = null; last = Date.now(); orig(); }, 80 - (n - last));
+        tm = setTimeout(function() { tm = null; last = Date.now(); fresh(); }, 80 - (n - last));
     };
 })();
 
@@ -19993,6 +20001,8 @@ html body .nav .nav-btn svg { transition: transform .14s ease-out !important; }
 html body .t-btn.active, html body .p-btn.active { animation: none !important; }
 /* pindah halaman langsung, tanpa efek */
 html body .page.active { animation: none !important; }
+/* IB, Konsultan, Hutang, Kalender: warna sama dengan Dashboard-Riwayat */
+html body .nav #nav-ib:not(.active), html body .nav #nav-ai:not(.active), html body .nav #nav-hutang:not(.active), html body .nav #nav-kalender:not(.active) { color: var(--text3) !important; }
 </style>
 <script id="rhn-instan-calc">
 /* tombol kalkulator: diproses saat disentuh */
