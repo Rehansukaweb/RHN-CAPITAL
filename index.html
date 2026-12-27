@@ -14106,11 +14106,10 @@ window.switchPage = function(p) {
   // rAF(rAF(...)), frame pertama dipakai browser untuk benar-benar paint dulu (tombol
   // langsung kelihatan aktif & halaman langsung kelihatan), baru di frame berikutnya
   // data/chart di-render. Hasilnya: sentuhan tombol terasa instan, isi datanya menyusul.
-  if (window.__spRaf1) cancelAnimationFrame(window.__spRaf1);
-  if (window.__spRaf2) cancelAnimationFrame(window.__spRaf2);
-  // halaman tampil dulu (digambar browser), baru isinya diperbarui
-  clearTimeout(window.__spT);
-  if (!(window.__isFresh && window.__isFresh(p))) window.__spRaf1 = requestAnimationFrame(() => { window.__spT = setTimeout(window.__refreshNow || window.refreshAll, 0); });
+  // Isi dirender di frame yang SAMA dengan halaman tampil: tidak ada jeda kosong / lompatan data
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  if (!(window.__isFresh && window.__isFresh(p))) { try { (window.__refreshNow || window.refreshAll)(); } catch (e) { console.error(e); } }
+  if (window.__tampilHalus) window.__tampilHalus(p, idx - oldIdx);
   window.__lastTap = Date.now();
 };
 
@@ -16350,7 +16349,7 @@ function mkChart(id, labels, incData, expData, onBarClick) {
         options: { 
             responsive: true, 
             maintainAspectRatio: false, 
-            resizeDelay: 100,
+            resizeDelay: 0,
             animation: { duration: 0 },
             animations: { colors: false, x: { duration: 0 } },
             onClick: clickHandler,
@@ -16873,7 +16872,7 @@ window.renderAll = function() {
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
-                    resizeDelay: 100,
+                    resizeDelay: 0,
                     animation: { duration: 0 },
                     animations: { colors: false, x: { duration: 0 } },
                     onClick: function(evt, elements) {
@@ -19458,7 +19457,7 @@ if ('serviceWorker' in navigator) {
     var p=document.getElementById('page-hutang');if(!p)return;
     var was=false;new MutationObserver(function(){var on=p.classList.contains('active');if(on===was)return;was=on;if(!on)return;
       // tampilkan halaman dulu, baru perbarui isinya
-      requestAnimationFrame(function(){setTimeout(function(){if(!p.classList.contains('active'))return;render(true);sync(false).then(function(ch){if(ch&&p.classList.contains('active')&&!document.activeElement.closest('#hutang-root'))render();});},0);});}).observe(p,{attributes:true,attributeFilter:['class']});
+      render(true);requestAnimationFrame(function(){setTimeout(function(){if(!p.classList.contains('active'))return;sync(false).then(function(ch){if(ch&&p.classList.contains('active')&&!document.activeElement.closest('#hutang-root'))render();});},0);});}).observe(p,{attributes:true,attributeFilter:['class']});
     if(p.classList.contains('active'))render();
     setInterval(function(){if(!p.classList.contains('active')||document.visibilityState==='hidden'||!window.hutangCloud||!window.hutangCloud.links().length)return;sync(false).then(function(ch){if(ch&&p.classList.contains('active')&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#hutang-root')))render();});},30000);
     var tries=0,iv=setInterval(function(){tries++;if(window.hutangCloud&&window.hutangCloud.uid()){clearInterval(iv);sync(true).then(function(ch){if(ch&&p.classList.contains('active'))render();});}else if(tries>60)clearInterval(iv);},1000);
@@ -20026,6 +20025,20 @@ document.addEventListener('pointerdown',function(e){
 document.addEventListener('click',function(e){
   if(e.isTrusted&&e.detail>0&&e.target.closest&&e.target.closest('.calc-btn')){e.preventDefault();e.stopImmediatePropagation();}
 },true);
+</script>
+<script id="rhn-halus">
+/* pindah menu: grafik langsung pas ukurannya, lalu halaman meluncur halus (hanya opacity & transform) */
+(function(){
+  var anim=null;
+  window.__tampilHalus=function(p,arah){
+    var el=document.getElementById('page-'+p);if(!el)return;
+    if(window.Chart&&Chart.instances)Object.values(Chart.instances).forEach(function(c){if(c.canvas&&el.contains(c.canvas)){try{c.resize();}catch(e){}}});
+    if(anim){anim.cancel();anim=null;}
+    if(!el.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    var x=arah<0?-14:14;
+    anim=el.animate([{opacity:.25,transform:'translate3d('+x+'px,0,0)'},{opacity:1,transform:'translate3d(0,0,0)'}],{duration:200,easing:'cubic-bezier(.22,1,.36,1)'});
+  };
+})();
 </script>
 <script id="rhn-instan-nav">
 /* menu bawah: ketukan langsung pindah, geseran tidak memindahkan halaman */
