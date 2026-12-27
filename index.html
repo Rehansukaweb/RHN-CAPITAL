@@ -20007,6 +20007,11 @@ html body #page-dashboard.page:not(.active), html body #page-harian.page:not(.ac
 html body .recent-item { content-visibility: visible !important; }
 /* halaman tidak dijadikan satu lapisan gambar raksasa (penyebab layar hitam saat digulir) */
 html body .page, html body .page.active { will-change: auto !important; }
+/* sembunyikan scrollbar di semua bagian; tetap bisa digulir */
+html, body, html body * { scrollbar-width: none !important; }
+html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
+/* geser di area chat ikut menggulir halaman saat chat sudah mentok */
+html body #ai-msgs { overscroll-behavior: auto !important; }
 /* pindah halaman langsung, tanpa efek */
 html body .page.active { animation: none !important; }
 /* IB, Konsultan, Hutang, Kalender: warna sama dengan Dashboard-Riwayat */
