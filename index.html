@@ -14099,7 +14099,7 @@ window.switchPage = function(p) {
   document.getElementById('page-' + p).classList.add('active'); 
   const idx = pages.indexOf(p); 
   if (idx !== -1 && navBtns[idx]) { navBtns[idx].classList.add('active'); } 
-  activePage = p; if (p === 'admin' && typeof window.startAdminLive === 'function') { window.startAdminLive(); } if (p === 'pengaturan' && typeof window.refreshSettingsIB === 'function') window.refreshSettingsIB(); if (p === 'pengaturan') { try { window.rhnAutoDlSync(); } catch (e) {} } 
+  activePage = p; if (p === 'admin' && typeof window.startAdminLive === 'function') { window.__rafRun('admin', () => { if (activePage === 'admin') window.startAdminLive(); }); } if (p === 'pengaturan' && typeof window.refreshSettingsIB === 'function') window.refreshSettingsIB(); if (p === 'pengaturan') { try { window.rhnAutoDlSync(); } catch (e) {} } 
   // PENTING: pakai DOUBLE requestAnimationFrame, bukan 1x. Kenapa: 1x rAF TIDAK menjamin
   // browser sudah sempat menggambar (paint) perubahan class (tombol aktif, halaman baru
   // muncul) sebelum callback jalan — kalau refreshAll() berat (rebuild chart, dst), semuanya
@@ -14117,7 +14117,7 @@ window.switchPage = function(p) {
     if (p === 'ib' && typeof window.renderIBPage === 'function') window.renderIBPage();
   };
   // data berubah: 0,2 dtk setelah diam; selain itu 0,7 dtk (pindah menu beruntun tidak terbebani)
-  if (window.__pernahIsi && window.__pernahIsi(p)) window.__nanti('isi', isi, window.__dataBaru(p) ? 200 : 700); else isi();
+  window.__rafRun('isi', isi); /* layar tampil dulu, isi menyusul 1-2 frame */
   window.__lastTap = Date.now();
 };
 
@@ -17908,7 +17908,7 @@ window.refreshAll = function() {
         const jobs = [['harian', () => renderDaily()], ['mingguan', () => renderWeekly()], ['bulanan', () => renderMonthly()], ['tahunan', () => renderYearly()], ['riwayat', () => renderAll()], ['kalender', () => window.renderKalender && window.renderKalender(txs)], ['hutang', () => window.renderHutangPage && window.renderHutangPage(true)], ['ib', () => window.renderIBPage && window.renderIBPage()], ['ai', () => { aiGreet(); aiCtxCached(); }]];
         const next = () => {
             if (!jobs.length) return;
-            if (document.hidden || Date.now() - (window.__lastTap || 0) < 900) { warmT = setTimeout(next, 400); return; }
+            if (document.hidden || Date.now() - (window.__lastTap || 0) < 350) { warmT = setTimeout(next, 400); return; }
             const [pg, fn] = jobs.shift();
             if (pg !== activePage) { try { fn(); done[pg] = key(); const el = document.getElementById('page-' + pg); if (el) for (const c of el.children) void c.offsetHeight; } catch (e) {} }
             warmT = setTimeout(next, 30);
@@ -20087,7 +20087,7 @@ window.__tampilHalus=function(p){
 </script>
 <style id="rhn-penanda">
 html body .nav .nav-ind { position: absolute; left: 0; top: 3px; width: 32px; height: 32px; border-radius: 50%; background: var(--gold); opacity: 0; pointer-events: none; will-change: transform; }
-html body .nav .nav-ind.siap { transition: transform .25s cubic-bezier(.3,1.2,.4,1); }
+html body .nav .nav-ind.siap { transition: transform .22s cubic-bezier(.22,1,.36,1); }
 html body .nav .nav-btn { position: relative; z-index: 1; }
 html body .nav .nav-btn.active svg { color: #111; animation: navPop .25s cubic-bezier(.3,1.4,.5,1); }
 @keyframes navPop { from { transform: translateY(0) scale(.6); } to { transform: translateY(-2px) scale(1.12); } }
