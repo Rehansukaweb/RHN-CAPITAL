@@ -15822,6 +15822,10 @@ window.aiShowOldLegacy = function(){
 
 function calcSum(arr) { let inc = 0, exp = 0; arr.forEach(t => { let a = (typeof t.amount === 'number' && !isNaN(t.amount)) ? t.amount : 0; if (t.type === 'income') { inc += a; } else if (t.type === 'expense') { exp += a; } }); return {inc, exp, bal: inc - exp, count: arr.length}; }
 
+/* urut terbaru dulu; tiap tanggal cukup diurai sekali */
+const __tsC = new Map();
+function __ts(d){ let v = __tsC.get(d); if (v === undefined) { v = new Date(d).getTime(); if (__tsC.size > 100000) __tsC.clear(); __tsC.set(d, v); } return v; }
+window.__urut = (a, b) => __ts(b.date) - __ts(a.date);
 window.__setH = function(el, h) {
     if (!el) return false;
     // id gradient logo dibuat acak tiap render -> normalkan dulu supaya HTML yang sebenarnya sama tidak dirender ulang (penyebab kedip)
@@ -16804,7 +16808,7 @@ window.renderAll = function() {
     if (typeFilter) filtered = filtered.filter(t => t.type === typeFilter);
     if (searchFlt) filtered = filtered.filter(t => (t.note && t.note.toLowerCase().includes(searchFlt)) || (t.category && t.category.toLowerCase().includes(searchFlt)));
     
-    filtered.sort((a,b) => new Date(b.date) - new Date(a.date));
+    filtered.sort(window.__urut);
     
     const yrs = [...new Set(filtered.map(t => t.date.slice(0,4)))].sort().reverse();
     const sel = document.getElementById('riwayat-year-sel');
@@ -17861,7 +17865,7 @@ window.exportCSV = function() {
 window.refreshAll = function() {
     if (activePage === 'dashboard') {
         renderMetrics();
-        renderList(document.getElementById('recent-list'), txs.sort((a,b) => new Date(b.date) - new Date(a.date)).slice(0, 10));
+        renderList(document.getElementById('recent-list'), txs.sort(window.__urut).slice(0, 10));
         renderWalletBalances();
         renderSavings();
     } else if (activePage === 'harian') {
@@ -17889,7 +17893,7 @@ window.refreshAll = function() {
     const orig = window.refreshAll; let last = 0, tm = null;
     // catat halaman mana yang isinya sudah terbaru, agar tidak diproses ulang saat dibuka
     let ver = 0, klik = 0; const done = {};
-    const key = () => ver + '|' + new Date().toDateString() + '|' + klik;
+    const key = () => ver + '|' + new Date().toDateString(); /* ketukan biasa tidak lagi memaksa gambar ulang */
     window.__dataBaru = (pg) => !done[pg] || done[pg].split('|')[0] !== String(ver);
     const fresh = () => { orig(); done[activePage] = key(); };
     window.__isFresh = (pg) => done[pg] === key();
@@ -18478,6 +18482,7 @@ if ('serviceWorker' in navigator) {
   function agg(){var m={};(txs||[]).forEach(function(t){if(!t||t.isDeleted)return;var d=new Date(t.date);if(isNaN(d))return;var k=key(d.getFullYear(),d.getMonth(),d.getDate());var o=m[k]||(m[k]={i:0,e:0,l:[]});var a=Math.abs(Number(t.amount)||0);if(t.type==='income')o.i+=a;else if(t.type==='expense')o.e+=a;o.l.push({t:t,d:d,a:a});});return m;}
   function tagOf(c){return TAGS[c]||TAGS.gold;}
   function dstr(k){var p=k.split('-'),d=new Date(+p[0],+p[1]-1,+p[2]);return {d:d,txt:DAYS[d.getDay()]+', '+d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear(),hol:HOL[p[1]+'-'+p[2]]};}
+  var lastH='';
   function render(){
     var root=document.getElementById('kalender-root');if(!root)return;
     load();pull();
@@ -18526,7 +18531,8 @@ if ('serviceWorker' in navigator) {
       +'<div class="kal-hb"><h4>Arti label</h4><ul><li><b style="color:#FBBF24">Umum</b>: catatan biasa.</li><li><b style="color:#3B82F6">Tagihan</b>: jatuh tempo, cicilan, janji bayar.</li><li><b style="color:#10B981">Target</b>: target tabungan atau pemasukan.</li><li><b style="color:#F87171">Penting</b>: yang tidak boleh terlewat.</li></ul></div>'
       +'<div class="kal-hb"><h4>Kelola &amp; penyimpanan</h4><ul><li><b>✓</b> tandai selesai, <b>📌</b> sematkan ke paling atas, <b>✏️</b> edit, <b>🗑</b> hapus.</li><li>Transaksi dibaca otomatis dari catatan keuanganmu dan tidak bisa diubah dari sini.</li><li>Catatan tersimpan di perangkat dan disinkronkan ke akunmu bila koneksi tersedia.</li><li>Hanya hari libur nasional bertanggal tetap yang ditandai. Hari raya yang berpindah tiap tahun bisa ditambahkan sebagai catatan.</li></ul></div>'
       +'</div></details></div>';
-    root.innerHTML=h;
+    if(h===lastH&&root.firstChild)return; /* isi sama: jangan gambar ulang */
+    lastH=h;root.innerHTML=h;
     var ta=document.getElementById('kal-ta');
     if(ta){ta.value=draft.t||(editId&&ef?ef.n.t:'');if(editId&&!draft.t&&ef)draft.t=ef.n.t;if(wasF){ta.focus();try{ta.setSelectionRange(cs,cs);}catch(e){}}}
     bind(root);
@@ -18658,7 +18664,7 @@ if ('serviceWorker' in navigator) {
       stop();
       var r=b.getBoundingClientRect(),n=nav.getBoundingClientRect();
       var d=r.left<n.left+4?r.left-n.left-12:(r.right>n.right-4?r.right-n.right+12:0);
-      if(d)nav.scrollLeft+=d; // hanya geser bila tombolnya terpotong
+      if(d)nav.scrollBy({left:d,behavior:'smooth'}); // hanya geser bila tombolnya terpotong
     },true);
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
@@ -20006,7 +20012,6 @@ body.rhn-kp-open .swal2-popup.opt-pop{min-height:0!important;}
 </style>
 <style id="rhn-instan">
 /* reaksi tombol langsung, tanpa transisi/jeda */
-@media (pointer: coarse) { html body .nav { scroll-snap-type: x mandatory; scroll-padding: 0 4px; } html body .nav .nav-btn { scroll-snap-align: start; } }
 html body button, html body [onclick], html body label { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 html body button { transition: none !important; }
 html body .swal2-container, html body .swal2-popup.swal2-show, html body .swal2-popup.swal2-hide { animation-duration: .08s !important; transition-duration: .08s !important; }
@@ -20057,16 +20062,15 @@ window.__tampilHalus=function(p){
 <script id="rhn-instan-nav">
 /* menu bawah: ketukan langsung pindah (juga saat dua jari bergantian cepat), geseran tidak memindahkan halaman */
 (function(){
-  var tekan={},baru=[],usap=false,geser=0;
+  var tekan={},baru=[];
   document.addEventListener('scroll',function(e){
-    var c=e.target.classList;if(c&&c.contains('nav'))geser=window.__lastTap=Date.now();
+    var c=e.target.classList;if(c&&c.contains('nav'))window.__lastTap=Date.now(); // saat menu diusap, kerja berat ditunda
   },{capture:true,passive:true});
   function btnOf(e){return e.target.closest&&e.target.closest('.nav .nav-btn');}
   document.addEventListener('pointerdown',function(e){
-    var n=btnOf(e);if(!n||(usap&&Date.now()-geser<60))return;usap=false;
-    if(e.button===0)tekan[e.pointerId]={b:n,x:e.clientX,y:e.clientY};
+    var n=btnOf(e);if(n&&e.button===0)tekan[e.pointerId]={b:n,x:e.clientX,y:e.clientY};
   },true);
-  document.addEventListener('pointercancel',function(e){if(tekan[e.pointerId])usap=true;delete tekan[e.pointerId];},true);
+  document.addEventListener('pointercancel',function(e){delete tekan[e.pointerId];},true);
   document.addEventListener('pointerup',function(e){
     var t=tekan[e.pointerId];if(!t)return;delete tekan[e.pointerId];
     if(Math.hypot(e.clientX-t.x,e.clientY-t.y)>14)return;
@@ -20079,6 +20083,31 @@ window.__tampilHalus=function(p){
     if(!e.isTrusted||!(e.detail>0)||!btnOf(e))return;
     if(baru.some(function(k){return Date.now()-k.t<600&&Math.hypot(e.clientX-k.x,e.clientY-k.y)<30;})){e.preventDefault();e.stopImmediatePropagation();}
   },true);
+})();
+</script>
+<style id="rhn-penanda">
+html body .nav .nav-ind { position: absolute; left: 0; top: 3px; width: 32px; height: 32px; border-radius: 50%; background: var(--gold); opacity: 0; pointer-events: none; will-change: transform; }
+html body .nav .nav-ind.siap { transition: transform .25s cubic-bezier(.3,1.2,.4,1); }
+html body .nav .nav-btn { position: relative; z-index: 1; }
+html body .nav .nav-btn.active svg { color: #111; animation: navPop .25s cubic-bezier(.3,1.4,.5,1); }
+@keyframes navPop { from { transform: translateY(0) scale(.6); } to { transform: translateY(-2px) scale(1.12); } }
+</style>
+<script id="rhn-penanda-script">
+(function(){
+  var nav=document.querySelector('.nav');if(!nav)return;
+  var t=document.createElement('span');t.className='nav-ind';nav.insertBefore(t,nav.firstChild);
+  function pasang(){
+    var b=nav.querySelector('.nav-btn.active');
+    if(!b||!b.offsetWidth){t.style.opacity='0';t.classList.remove('siap');return;}
+    t.style.top=(b.offsetTop-3)+'px';
+    t.style.transform='translate3d('+(b.offsetLeft+(b.offsetWidth-32)/2)+'px,0,0)';
+    t.style.opacity='1';
+    if(!t.classList.contains('siap'))requestAnimationFrame(function(){t.classList.add('siap');});
+  }
+  var mo=new MutationObserver(pasang);
+  nav.querySelectorAll('.nav-btn').forEach(function(b){mo.observe(b,{attributes:true,attributeFilter:['class','style']});});
+  if(window.ResizeObserver){var ro=new ResizeObserver(pasang);ro.observe(nav);ro.observe(nav.querySelector('.nav-btn'));}
+  pasang();
 })();
 </script>
 </body>
