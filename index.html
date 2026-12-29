@@ -14098,7 +14098,7 @@ window.switchPage = function(p) {
   document.getElementById('page-' + p).classList.add('active'); 
   const idx = pages.indexOf(p); 
   if (idx !== -1 && navBtns[idx]) { navBtns[idx].classList.add('active'); } 
-  activePage = p; if (p === 'admin' && typeof window.startAdminLive === 'function') { window.startAdminLive(); } if (p === 'ib' && typeof window.renderIBPage === 'function') window.renderIBPage(); if (p === 'pengaturan' && typeof window.refreshSettingsIB === 'function') window.refreshSettingsIB(); if (p === 'pengaturan') { try { window.rhnAutoDlSync(); } catch (e) {} } 
+  activePage = p; if (p === 'admin' && typeof window.startAdminLive === 'function') { window.startAdminLive(); } if (p === 'pengaturan' && typeof window.refreshSettingsIB === 'function') window.refreshSettingsIB(); if (p === 'pengaturan') { try { window.rhnAutoDlSync(); } catch (e) {} } 
   // PENTING: pakai DOUBLE requestAnimationFrame, bukan 1x. Kenapa: 1x rAF TIDAK menjamin
   // browser sudah sempat menggambar (paint) perubahan class (tombol aktif, halaman baru
   // muncul) sebelum callback jalan — kalau refreshAll() berat (rebuild chart, dst), semuanya
@@ -14108,8 +14108,15 @@ window.switchPage = function(p) {
   // data/chart di-render. Hasilnya: sentuhan tombol terasa instan, isi datanya menyusul.
   // Isi dirender di frame yang SAMA dengan halaman tampil: tidak ada jeda kosong / lompatan data
   window.scrollTo({ top: 0, behavior: 'instant' });
-  if (!(window.__isFresh && window.__isFresh(p))) { try { (window.__refreshNow || window.refreshAll)(); } catch (e) { console.error(e); } }
-  if (window.__tampilHalus) window.__tampilHalus(p, idx - oldIdx);
+  // Halaman langsung tampil; data & grafik diperbarui SETELAH layar tergambar (terasa instan)
+  const isi = () => {
+    if (activePage !== p) return;
+    if (!(window.__isFresh && window.__isFresh(p))) { try { (window.__refreshNow || window.refreshAll)(); } catch (e) { console.error(e); } }
+    if (window.__tampilHalus) window.__tampilHalus(p);
+    if (p === 'ib' && typeof window.renderIBPage === 'function') window.renderIBPage();
+  };
+  clearTimeout(window.__isiT);
+  if (window.__pernahIsi && window.__pernahIsi(p)) window.__isiT = setTimeout(isi, 160); else isi();
   window.__lastTap = Date.now();
 };
 
@@ -15646,7 +15653,7 @@ ${ctxStr}` + '\n\n' + (function(){ try { return aiMemText(); } catch (e) { retur
   btn.disabled = !!window.__aiClosed; inp.disabled = !!window.__aiClosed;
   const box = document.getElementById('ai-msgs'); box.scrollTop = box.scrollHeight;
 };
-const __aiNavObs = new MutationObserver(() => { const p = document.getElementById('page-ai'); if(p && p.classList.contains('active')) { aiGreet(); try { aiCtxCached(); } catch(e){} } });
+const __aiNavObs = new MutationObserver(() => { const p = document.getElementById('page-ai'); clearTimeout(window.__aiT); if(p && p.classList.contains('active')) window.__aiT = setTimeout(() => { aiGreet(); try { aiCtxCached(); } catch(e){} }, 170); });
 (function(){ const p = document.getElementById('page-ai'); if(p) __aiNavObs.observe(p, {attributes:true, attributeFilter:['class']}); })();
 (function(){
   const vv = window.visualViewport, root = document.documentElement;
@@ -17882,9 +17889,10 @@ window.refreshAll = function() {
     const key = () => ver + '|' + new Date().toDateString();
     const fresh = () => { orig(); done[activePage] = key(); };
     window.__isFresh = (pg) => done[pg] === key();
+    window.__pernahIsi = (pg) => done[pg] !== undefined;
     window.__refreshNow = fresh;
     const touched = (e) => { if (!(e.target.closest && e.target.closest('.nav'))) ver++; };
-    ['pointerdown', 'input', 'change'].forEach(t => document.addEventListener(t, touched, { capture: true, passive: true }));
+    ['click', 'input', 'change'].forEach(t => document.addEventListener(t, touched, { capture: true, passive: true }));
     // siapkan isi halaman yang belum dibuka saat aplikasi sedang santai
     let warmT = null;
     const warm = () => {
@@ -17894,7 +17902,7 @@ window.refreshAll = function() {
             if (!jobs.length) return;
             if (document.hidden || Date.now() - (window.__lastTap || 0) < 400) { warmT = setTimeout(next, 400); return; }
             const [pg, fn] = jobs.shift();
-            if (pg !== activePage) { try { fn(); done[pg] = key(); } catch (e) {} }
+            if (pg !== activePage) { try { fn(); done[pg] = key(); const el = document.getElementById('page-' + pg); if (el) for (const c of el.children) void c.offsetHeight; } catch (e) {} }
             warmT = setTimeout(next, 30);
         };
         warmT = setTimeout(next, 200);
@@ -18628,7 +18636,7 @@ if ('serviceWorker' in navigator) {
     });
     window.addEventListener('pointermove',function(e){
       if(!down)return;var dx=e.clientX-sx;
-      if(!moved&&Math.abs(dx)>5){moved=true;nav.style.cursor='grabbing';}
+      if(!moved&&Math.abs(dx)>12){moved=true;nav.style.cursor='grabbing';}
       if(moved){
         nav.scrollLeft=sl-dx;
         var now=performance.now(),dt=now-lt;
@@ -18645,7 +18653,8 @@ if ('serviceWorker' in navigator) {
       var b=e.target.closest?e.target.closest('.nav-btn'):null;if(!b)return;
       stop();
       var r=b.getBoundingClientRect(),n=nav.getBoundingClientRect();
-      nav.scrollBy({left:(r.left+r.width/2)-(n.left+n.width/2),behavior:'smooth'});
+      var d=r.left<n.left+4?r.left-n.left-12:(r.right>n.right-4?r.right-n.right+12:0);
+      if(d)nav.scrollLeft+=d; // hanya geser bila tombolnya terpotong
     },true);
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
@@ -19457,7 +19466,7 @@ if ('serviceWorker' in navigator) {
     var p=document.getElementById('page-hutang');if(!p)return;
     var was=false;new MutationObserver(function(){var on=p.classList.contains('active');if(on===was)return;was=on;if(!on)return;
       // tampilkan halaman dulu, baru perbarui isinya
-      render(true);requestAnimationFrame(function(){setTimeout(function(){if(!p.classList.contains('active'))return;sync(false).then(function(ch){if(ch&&p.classList.contains('active')&&!document.activeElement.closest('#hutang-root'))render();});},0);});}).observe(p,{attributes:true,attributeFilter:['class']});
+      var r0=document.getElementById('hutang-root');if(r0&&!r0.firstChild)render(true);clearTimeout(window.__htT);window.__htT=setTimeout(function(){if(!p.classList.contains('active'))return;render(true);sync(false).then(function(ch){if(ch&&p.classList.contains('active')&&!document.activeElement.closest('#hutang-root'))render();});},170);}).observe(p,{attributes:true,attributeFilter:['class']});
     if(p.classList.contains('active'))render();
     setInterval(function(){if(!p.classList.contains('active')||document.visibilityState==='hidden'||!window.hutangCloud||!window.hutangCloud.links().length)return;sync(false).then(function(ch){if(ch&&p.classList.contains('active')&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#hutang-root')))render();});},30000);
     var tries=0,iv=setInterval(function(){tries++;if(window.hutangCloud&&window.hutangCloud.uid()){clearInterval(iv);sync(true).then(function(ch){if(ch&&p.classList.contains('active'))render();});}else if(tries>60)clearInterval(iv);},1000);
@@ -19993,6 +20002,9 @@ body.rhn-kp-open .swal2-popup.opt-pop{min-height:0!important;}
 </style>
 <style id="rhn-instan">
 /* reaksi tombol langsung, tanpa transisi/jeda */
+html body button, html body [onclick], html body label { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+html body button { transition: none !important; }
+html body .swal2-container, html body .swal2-popup.swal2-show, html body .swal2-popup.swal2-hide { animation-duration: .08s !important; transition-duration: .08s !important; }
 html body button:active, html body .nav-btn:active, html body .kal-day:active,
 html body .rhn-kp button, html body #rhn-gkp button, html body .calc-btn { transition: none !important; }
 html body .nav .nav-btn { transition: none !important; animation: none !important; }
@@ -20027,35 +20039,32 @@ document.addEventListener('click',function(e){
 },true);
 </script>
 <script id="rhn-halus">
-/* pindah menu: grafik langsung pas ukurannya, lalu halaman meluncur halus (hanya opacity & transform) */
-(function(){
-  var anim=null;
-  window.__tampilHalus=function(p,arah){
-    var el=document.getElementById('page-'+p);if(!el)return;
-    if(window.Chart&&Chart.instances)Object.values(Chart.instances).forEach(function(c){if(c.canvas&&el.contains(c.canvas)){try{c.resize();}catch(e){}}});
-    if(anim){anim.cancel();anim=null;}
-    if(!el.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-    var x=arah<0?-14:14;
-    anim=el.animate([{opacity:.25,transform:'translate3d('+x+'px,0,0)'},{opacity:1,transform:'translate3d(0,0,0)'}],{duration:200,easing:'cubic-bezier(.22,1,.36,1)'});
-  };
-})();
+/* pindah menu: langsung tanpa efek, grafik hanya disesuaikan ukurannya */
+window.__tampilHalus=function(p){
+  var el=document.getElementById('page-'+p);if(!el||!window.Chart||!Chart.instances)return;
+  Object.values(Chart.instances).forEach(function(c){var v=c.canvas;if(v&&el.contains(v)&&v.parentNode&&Math.abs(v.parentNode.clientWidth-c.width)>1){try{c.resize();}catch(e){}}});
+};
 </script>
 <script id="rhn-instan-nav">
-/* menu bawah: ketukan langsung pindah, geseran tidak memindahkan halaman */
+/* menu bawah: ketukan langsung pindah (juga saat dua jari bergantian cepat), geseran tidak memindahkan halaman */
 (function(){
-  var b=null,x=0,y=0;
+  var tekan={},baru=[];
   function btnOf(e){return e.target.closest&&e.target.closest('.nav .nav-btn');}
-  function stop(){b=null;}
-  function go(){var n=b;stop();if(n)n.click();}
   document.addEventListener('pointerdown',function(e){
-    stop();var n=btnOf(e);if(!n||!e.isPrimary||e.button!==0)return;
-    b=n;x=e.clientX;y=e.clientY; // baru dijalankan saat jari diangkat tanpa bergeser
+    var n=btnOf(e);if(n&&e.button===0)tekan[e.pointerId]={b:n,x:e.clientX,y:e.clientY};
   },true);
-  document.addEventListener('pointermove',function(e){if(b&&Math.abs(e.clientX-x)+Math.abs(e.clientY-y)>6)stop();},true);
-  document.addEventListener('pointercancel',stop,true);
-  document.addEventListener('pointerup',go,true);
+  document.addEventListener('pointercancel',function(e){delete tekan[e.pointerId];},true);
+  document.addEventListener('pointerup',function(e){
+    var t=tekan[e.pointerId];if(!t)return;delete tekan[e.pointerId];
+    if(Math.hypot(e.clientX-t.x,e.clientY-t.y)>14)return;
+    baru=baru.filter(function(k){return Date.now()-k.t<600;});
+    baru.push({x:e.clientX,y:e.clientY,t:Date.now()});
+    t.b.click();
+  },true);
+  // klik bawaan browser untuk ketukan yang sama diabaikan agar tidak dobel
   document.addEventListener('click',function(e){
-    if(e.isTrusted&&e.detail>0&&btnOf(e)){e.preventDefault();e.stopImmediatePropagation();}
+    if(!e.isTrusted||!(e.detail>0)||!btnOf(e))return;
+    if(baru.some(function(k){return Date.now()-k.t<600&&Math.hypot(e.clientX-k.x,e.clientY-k.y)<30;})){e.preventDefault();e.stopImmediatePropagation();}
   },true);
 })();
 </script>
