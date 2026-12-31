@@ -3927,7 +3927,7 @@ html, body { overscroll-behavior-y: none !important; overscroll-behavior: none !
 <div class="card" id="admin-notif-card">
     <div class="card-head">
       <div class="card-title" style="color: var(--gold);">🔔 Kirim Notifikasi ke User</div>
-      <div class="card-sub">Muncul di HP user saat aplikasi aktif atau saat dibuka. Jangan isi data rahasia.</div>
+      <div class="card-sub">Notifikasi masuk ke HP user walau aplikasi tidak dibuka. Pilih saran di bawah atau tulis sendiri.</div>
     </div>
     <div id="admin-notif-tpl" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;"></div>
     <input type="text" id="admin-notif-title" class="f-input-dark" maxlength="80" placeholder="Judul notifikasi" style="margin-bottom:8px;">
@@ -18221,15 +18221,17 @@ window.RHN_VAPID_KEY = window.RHN_VAPID_KEY || 'BJ3O02TF962tjt7CKgLqkdF5hy_Eyt0f
 window.__rhnHash = function (s) { let h = 2166136261; for (const c of String(s || '').toLowerCase()) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h.toString(36); };
 (function userBroadcast() {
     const KEY = 'rhn_bc_seen';
-    let unsub = null, timer = null, items = [], me = '', busy = false;
+    let unsub = null, timer = null, items = [], me = '', busy = false, mulai = 0;
     async function check() {
         if (busy || !window.rhnNotify) return;
+        const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Push;
+        if (P && !window.__rhnFcmToken && Date.now() - mulai < 20000) return; // tunggu push siap agar tidak dobel
         busy = true;
         try {
             const done = JSON.parse(localStorage.getItem(KEY) || '[]');
             const fresh = items.filter(function (n) { return n && !done.includes(n.id) && (n.to === 'all' || n.to === me) && Date.now() - n.at < 3 * 86400000; }).reverse();
             for (const n of fresh) {
-                if (!(await window.rhnNotify(n.title, n.body, n.id))) break; // izin belum aktif: dicoba lagi nanti
+                if (!(n.pushed && window.__rhnFcmToken) && !(await window.rhnNotify(n.title, n.body, n.id))) break; // izin belum aktif: dicoba lagi nanti
                 done.push(n.id);
                 localStorage.setItem(KEY, JSON.stringify(done.slice(-60)));
             }
@@ -18242,6 +18244,7 @@ window.__rhnHash = function (s) { let h = 2166136261; for (const c of String(s |
         unsub = null; items = [];
         if (!user) return;
         me = window.__rhnHash(user.email);
+        mulai = Date.now();
         unsub = onSnapshot(doc(db, 'appConfig', 'broadcast'), function (s) {
             items = (s.exists() && Array.isArray(s.data().items)) ? s.data().items : [];
             check();
@@ -18287,7 +18290,7 @@ window.__rhnHash = function (s) { let h = 2166136261; for (const c of String(s |
         fresh.forEach(function (u) {
             if (ringed[u.id]) return;
             ringed[u.id] = true;
-            if (window.rhnNotify) window.rhnNotify('👤 Akun baru masuk', label(u), 'rhn-newuser-' + u.id);
+            if (window.rhnNotify && !window.__rhnFcmToken) window.rhnNotify('👤 Akun baru masuk', label(u), 'rhn-newuser-' + u.id);
         });
         if (!fresh.length || !window.appUnlocked) return; // banner menunggu PIN dibuka
         banner(fresh);
@@ -18322,6 +18325,29 @@ onAuthStateChanged(auth, async function (user) {
         if (r.ok) localStorage.setItem(key, '1');
     } catch (e) { console.warn('push akun baru', e); }
 });
+
+// ==== PUSH ASLI APK: simpan token perangkat ini supaya notif masuk walau aplikasi ditutup ====
+(function apkPush() {
+    let timer = null;
+    onAuthStateChanged(auth, function (user) {
+        clearInterval(timer);
+        window.__rhnFcmToken = null;
+        const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Push;
+        if (!user || !P) return;
+        let coba = 0;
+        timer = setInterval(async function () {
+            if (++coba > 40) return clearInterval(timer);
+            if (!window.__currentDeviceId) return;
+            try {
+                const r = await P.getToken();
+                if (!r || !r.token) return;
+                await setDoc(doc(db, 'users', user.uid, 'devices', window.__currentDeviceId), { fcmToken: r.token, active: true }, { merge: true });
+                window.__rhnFcmToken = r.token;
+                clearInterval(timer);
+            } catch (e) { console.warn('push apk', e); }
+        }, 3000);
+    });
+})();
 
 // ==== ADMIN: KIRIM NOTIFIKASI KE USER (lewat server, tanpa user perlu buka aplikasi) ====
 // Isi dengan URL Cloudflare Worker kamu, contoh: 'https://rhn-notif.namakamu.workers.dev'
@@ -18365,33 +18391,32 @@ window.RHN_NOTIF_WORKER_URL = window.RHN_NOTIF_WORKER_URL || 'https://rhn-notif.
         try {
             if (!navigator.onLine) throw new Error('Tidak ada koneksi internet.');
             const tag = 'rhn-admin-' + Date.now();
-            // 1) Lewat database: diterima aplikasi APK
-            const ref = doc(db, 'appConfig', 'broadcast');
-            const lama = await getDoc(ref);
-            const items = (lama.exists() && Array.isArray(lama.data().items)) ? lama.data().items.slice() : [];
-            items.unshift({ id: tag, title: title, body: body, to: target === 'all' ? 'all' : window.__rhnHash(email), at: Date.now() });
-            await setDoc(ref, { items: items.slice(0, 20) });
-            // 2) Push server lama untuk pengguna versi web (kalau gagal, kiriman di atas tetap jalan)
-            let sent = 0;
+            // 1) Push asli: masuk walau aplikasi ditutup
+            let sent = 0, offset = 0, gagal = '';
             try {
                 const token = await auth.currentUser.getIdToken();
-                let offset = 0;
                 for (;;) {
-                    const c = new AbortController(); const t = setTimeout(function () { c.abort(); }, 15000);
-                    const r = await fetch(window.RHN_NOTIF_WORKER_URL, {
-                        method: 'POST', signal: c.signal,
+                    const r = await fetch(window.RHN_NEWUSER_WORKER_URL, {
+                        method: 'POST',
                         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-                        body: JSON.stringify({ title: title, body: body, target: target, email: email, offset: offset, tag: tag })
+                        body: JSON.stringify({ type: 'broadcast', title: title, body: body, target: target, email: email, offset: offset, tag: tag })
                     });
-                    clearTimeout(t);
                     const d = await r.json().catch(function () { return {}; });
-                    if (!r.ok) break;
+                    if (d.skip) throw new Error('Worker rhn-akun-baru belum diperbarui.');
+                    if (!r.ok) throw new Error(d.error || ('Gagal (' + r.status + ')'));
                     sent += d.sent || 0;
                     if (d.next == null) break;
                     offset = d.next;
                 }
-            } catch (e) { console.warn('push server', e); }
-            dlg({ icon: 'success', title: 'Terkirim', text: 'User menerima saat aplikasi aktif atau saat dibuka.' + (sent ? ' Push web: ' + sent + ' perangkat.' : '') });
+            } catch (e) { gagal = e.message || String(e); }
+            // 2) Cadangan lewat database, untuk HP yang belum punya push
+            const ref = doc(db, 'appConfig', 'broadcast');
+            const lama = await getDoc(ref);
+            const items = (lama.exists() && Array.isArray(lama.data().items)) ? lama.data().items.slice() : [];
+            items.unshift({ id: tag, title: title, body: body, to: target === 'all' ? 'all' : window.__rhnHash(email), at: Date.now(), pushed: sent > 0 && !gagal });
+            await setDoc(ref, { items: items.slice(0, 20) });
+            dlg(sent && !gagal ? { icon: 'success', title: 'Terkirim', text: 'Terkirim ke ' + sent + ' perangkat.' }
+                : { icon: 'info', title: 'Push belum lengkap', text: (gagal || 'Belum ada perangkat terdaftar.') + ' Pesan tetap muncul saat aplikasi dibuka.' });
         } catch (e) {
             dlg({ icon: 'error', title: 'Gagal mengirim', text: e.message || String(e) });
         } finally { btn.disabled = false; btn.innerHTML = old; }
