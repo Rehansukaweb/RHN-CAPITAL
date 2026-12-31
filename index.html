@@ -14,17 +14,6 @@
 <meta name="apple-mobile-web-app-title" content="Arus Keuangan">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
-<meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; upgrade-insecure-requests">
-<link rel="preconnect" href="https://cdnjs.cloudflare.com">
-<link rel="preconnect" href="https://cdn.jsdelivr.net">
-<script>
-(function(){var asli=Date.prototype.toLocaleDateString,c=new Map();
-Date.prototype.toLocaleDateString=function(l,o){
-  if(!o||!(o.day||o.month||o.year||o.weekday)||isNaN(this))return asli.apply(this,arguments);
-  var k=l+JSON.stringify(o),f=c.get(k);if(!f){f=new Intl.DateTimeFormat(l,o);c.set(k,f);}
-  return f.format(this);};})();
-</script>
 <style>
 /* ==========================================================================
    TEMA ORIGINAL (GELAP PEKAT)
@@ -1287,19 +1276,39 @@ body.ai-typing #page-ai .ai-wrap{height:var(--ai-vh,calc(100dvh - 230px));min-he
     ['🎯 Ingat target tabunganmu', 'Catat transaksi biar budget tetap aman.'],
     ['👀 Jangan sampai bocor halus', 'Pengeluaran kecil juga perlu dicatat.']
   ];
-  /* 14 hari ke depan, sekitar jam 20:00 - 20:59, pesan berganti-ganti */
+  /* Otomatis 3x sehari (08:00, 12:30, 20:00), 14 hari ke depan, pesan berganti-ganti */
+  var JADWAL = [
+    [8, 0, [
+      ['☀️ Selamat pagi', 'Atur dulu rencana pengeluaran hari ini.'],
+      ['💼 Semangat cari cuan', 'Catat pemasukan begitu uang masuk.'],
+      ['🎯 Ingat target tabunganmu', 'Sisihkan sedikit untuk target hari ini.'],
+      ['🧾 Cek hutang & piutang', 'Ada yang jatuh tempo? Cek sekarang.'],
+      ['📌 Jaga budget hari ini', 'Lihat sisa budget sebelum belanja.']
+    ]],
+    [12, 30, [
+      ['🍽️ Sudah makan siang?', 'Sekalian catat pengeluarannya.'],
+      ['💸 Ada jajan barusan?', 'Catat sekarang sebelum lupa.'],
+      ['📊 Cek dompet siang ini', 'Lihat sisa saldomu sebentar.'],
+      ['🛒 Sebelum belanja', 'Pastikan masih sesuai budget.']
+    ]],
+    [20, 0, PESAN]
+  ];
+  var terjadwal = 0;
   async function remind() {
+    if (Date.now() - terjadwal < 3600000) return;
     var list = [], now = new Date();
     await LN.cancel({ notifications: [{ id: 1 }] }).catch(function () {});
     for (var i = 0; i < 14; i++) {
-      var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, 20, 0);
-      var n = Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
-      d.setMinutes((n * 37) % 60);
-      if (d <= now) continue;
-      var m = PESAN[(n * 3) % PESAN.length];
-      list.push({ id: 2 + (n % 14), title: m[0], body: m[1], largeBody: m[1], schedule: { at: d, allowWhileIdle: true } });
+      JADWAL.forEach(function (j, s) {
+        var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, j[0], j[1]);
+        if (d <= now) return;
+        var n = Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+        var m = j[2][(n * 3) % j[2].length];
+        list.push({ id: 2 + s * 14 + (n % 14), title: m[0], body: m[1], largeBody: m[1], schedule: { at: d, allowWhileIdle: true } });
+      });
     }
     await LN.schedule({ notifications: list });
+    terjadwal = Date.now();
   }
   var terakhir = {};
   function send(title, opts) {
@@ -3918,7 +3927,7 @@ html, body { overscroll-behavior-y: none !important; overscroll-behavior: none !
 <div class="card" id="admin-notif-card">
     <div class="card-head">
       <div class="card-title" style="color: var(--gold);">🔔 Kirim Notifikasi ke User</div>
-      <div class="card-sub">Notifikasi masuk ke HP user walau aplikasi tidak dibuka. Pilih saran di bawah atau tulis sendiri.</div>
+      <div class="card-sub">Muncul di HP user saat aplikasi aktif atau saat dibuka. Jangan isi data rahasia.</div>
     </div>
     <div id="admin-notif-tpl" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;"></div>
     <input type="text" id="admin-notif-title" class="f-input-dark" maxlength="80" placeholder="Judul notifikasi" style="margin-bottom:8px;">
@@ -13799,7 +13808,7 @@ window.showRecycleBin = function() {
     deletedTxs.sort((a,b) => new Date(b.date) - new Date(a.date)).forEach(t => {
         html += `
         <div style="padding:12px; border:1px solid var(--border); border-radius:12px; margin-bottom:8px; background:var(--bg2);">
-            <div style="font-size:12px; font-weight:700; color:var(--text);">${escapeHTML(t.note)} (${escapeHTML(String(t.category))})</div>
+            <div style="font-size:12px; font-weight:700; color:var(--text);">${escapeHTML(t.note)} (${t.category})</div>
             <div style="font-size:10px; color:var(--text3); margin-bottom:8px;">${fmtFull(t.amount)} | ${fmtDate(t.date)}</div>
             <div style="display:flex; gap:8px;">
                 <button onclick="restoreTx('${t.id}')" style="background:rgba(16, 185, 129, 0.2); color:var(--green2); border:1px solid var(--green2); padding:6px 12px; border-radius:8px; font-size:10px; font-weight:bold; cursor:pointer; flex:1;">PULIHKAN</button>
@@ -14128,8 +14137,7 @@ window.switchPage = function(p) {
     if (p === 'ib' && typeof window.renderIBPage === 'function') window.renderIBPage();
   };
   // data berubah: 0,2 dtk setelah diam; selain itu 0,7 dtk (pindah menu beruntun tidak terbebani)
-  clearTimeout(window.__tmIsi);
-  window.__rafRun('isi', () => { if (window.__pernahIsi && window.__pernahIsi(p) && !window.__isFresh(p)) window.__tmIsi = setTimeout(isi, 150); else isi(); }); /* layar tampil dulu, isi menyusul 1-2 frame */
+  window.__rafRun('isi', isi); /* layar tampil dulu, isi menyusul 1-2 frame */
   window.__lastTap = Date.now();
 };
 
@@ -15881,7 +15889,7 @@ const createTxCard = (t) => {
             ${cbHtml}
             <div class="ri-icon ${t.type}">${icon}</div> 
             <div> 
-                <div class="ri-note">${escapeHTML(t.note)} <span class="cat-badge">${escapeHTML(String(t.category))}</span>${walletBadge}</div> 
+                <div class="ri-note">${escapeHTML(t.note)} <span class="cat-badge">${t.category}</span>${walletBadge}</div> 
                 <div class="ri-meta">${fmtDate(t.date)} · ${fmtTime(t.date)}${debtWarn}</div> 
             </div> 
         </div> 
@@ -17920,10 +17928,10 @@ window.refreshAll = function() {
         const jobs = [['harian', () => renderDaily()], ['mingguan', () => renderWeekly()], ['bulanan', () => renderMonthly()], ['tahunan', () => renderYearly()], ['riwayat', () => renderAll()], ['kalender', () => window.renderKalender && window.renderKalender(txs)], ['hutang', () => window.renderHutangPage && window.renderHutangPage(true)], ['ib', () => window.renderIBPage && window.renderIBPage()], ['ai', () => { aiGreet(); aiCtxCached(); }]];
         const next = () => {
             if (!jobs.length) return;
-            if (document.hidden || Date.now() - (window.__lastTap || 0) < 900) { warmT = setTimeout(next, 400); return; }
+            if (document.hidden || Date.now() - (window.__lastTap || 0) < 350) { warmT = setTimeout(next, 400); return; }
             const [pg, fn] = jobs.shift();
-            if (pg !== activePage) { try { fn(); done[pg] = key(); } catch (e) {} }
-            warmT = window.requestIdleCallback ? requestIdleCallback(() => next(), { timeout: 1500 }) : setTimeout(next, 120);
+            if (pg !== activePage) { try { fn(); done[pg] = key(); const el = document.getElementById('page-' + pg); if (el) for (const c of el.children) void c.offsetHeight; } catch (e) {} }
+            warmT = setTimeout(next, 30);
         };
         warmT = setTimeout(next, 200);
     };
@@ -18209,6 +18217,112 @@ window.RHN_VAPID_KEY = window.RHN_VAPID_KEY || 'BJ3O02TF962tjt7CKgLqkdF5hy_Eyt0f
 })();
 
 
+// ==== NOTIF DARI ADMIN UNTUK USER (lewat database, jalan juga di aplikasi APK) ====
+window.__rhnHash = function (s) { let h = 2166136261; for (const c of String(s || '').toLowerCase()) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h.toString(36); };
+(function userBroadcast() {
+    const KEY = 'rhn_bc_seen';
+    let unsub = null, timer = null, items = [], me = '', busy = false;
+    async function check() {
+        if (busy || !window.rhnNotify) return;
+        busy = true;
+        try {
+            const done = JSON.parse(localStorage.getItem(KEY) || '[]');
+            const fresh = items.filter(function (n) { return n && !done.includes(n.id) && (n.to === 'all' || n.to === me) && Date.now() - n.at < 3 * 86400000; }).reverse();
+            for (const n of fresh) {
+                if (!(await window.rhnNotify(n.title, n.body, n.id))) break; // izin belum aktif: dicoba lagi nanti
+                done.push(n.id);
+                localStorage.setItem(KEY, JSON.stringify(done.slice(-60)));
+            }
+        } catch (e) {}
+        busy = false;
+    }
+    onAuthStateChanged(auth, function (user) {
+        if (unsub) unsub();
+        clearInterval(timer);
+        unsub = null; items = [];
+        if (!user) return;
+        me = window.__rhnHash(user.email);
+        unsub = onSnapshot(doc(db, 'appConfig', 'broadcast'), function (s) {
+            items = (s.exists() && Array.isArray(s.data().items)) ? s.data().items : [];
+            check();
+        }, function (e) { console.warn('notif admin', e); });
+        timer = setInterval(check, 30000);
+    });
+})();
+
+// ==== ADMIN: NOTIF AKUN BARU (login / daftar pertama kali) ====
+(function adminNewUserNotif() {
+    const ADMIN = 'rehantop245@gmail.com', KEY = 'rhn_newuser_known';
+    let unsub = null, timer = null, users = null, ringed = {};
+    const load = function () { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } };
+    const save = function (ids) { try { localStorage.setItem(KEY, JSON.stringify(ids)); } catch (e) {} };
+    const label = function (u) { return (u.nama || u.email.split('@')[0]) + ' (' + u.email + ')'; };
+
+    function banner(list) {
+        let b = document.getElementById('rhn-newuser-banner');
+        if (!b) {
+            b = document.createElement('div'); b.id = 'rhn-newuser-banner'; b.setAttribute('role', 'alert');
+            b.style.cssText = 'position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 12px);z-index:99998;max-width:420px;margin:0 auto;background:var(--bg2,#14171f);border:1px solid var(--gold,#fbbf24);border-radius:16px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);color:var(--text,#fff);font-family:inherit';
+            b.innerHTML = '<div style="font-size:13px;font-weight:800">👤 <span></span></div>' +
+                '<div style="margin:8px 0 12px;max-height:120px;overflow-y:auto;font-size:12px;line-height:1.6;overflow-wrap:anywhere"></div>' +
+                '<div style="display:flex;gap:8px;justify-content:flex-end">' +
+                '<button type="button" style="background:transparent;color:inherit;opacity:.7;border:0;padding:8px 12px;font-size:11px;font-family:inherit;cursor:pointer">Tutup</button>' +
+                '<button type="button" style="background:var(--gold,#fbbf24);color:#000;border:0;border-radius:10px;padding:8px 14px;font-weight:800;font-size:11px;font-family:inherit;cursor:pointer">Lihat</button></div>';
+            const btn = b.querySelectorAll('button');
+            btn[0].onclick = function () { b.remove(); };
+            btn[1].onclick = function () { b.remove(); window.switchPage('admin'); };
+            document.body.appendChild(b);
+        }
+        const box = b.children[1];
+        list.forEach(function (u) { const d = document.createElement('div'); d.textContent = label(u); box.prepend(d); });
+        b.querySelector('span').textContent = box.children.length + ' akun baru masuk';
+    }
+
+    function check() {
+        if (!users) return;
+        const known = load();
+        if (!known) { save(users.map(function (u) { return u.id; })); return; } // pertama kali: akun lama tidak dinotif
+        const seen = new Set(known);
+        const fresh = users.filter(function (u) { return !seen.has(u.id) && u.email && String(u.email).toLowerCase() !== ADMIN; });
+        fresh.forEach(function (u) {
+            if (ringed[u.id]) return;
+            ringed[u.id] = true;
+            if (window.rhnNotify) window.rhnNotify('👤 Akun baru masuk', label(u), 'rhn-newuser-' + u.id);
+        });
+        if (!fresh.length || !window.appUnlocked) return; // banner menunggu PIN dibuka
+        banner(fresh);
+        save(known.concat(fresh.map(function (u) { return u.id; })));
+    }
+
+    onAuthStateChanged(auth, function (user) {
+        if (unsub) unsub();
+        clearInterval(timer);
+        unsub = null; users = null; ringed = {};
+        const old = document.getElementById('rhn-newuser-banner'); if (old) old.remove();
+        if (!user || String(user.email || '').toLowerCase() !== ADMIN) return;
+        unsub = onSnapshot(collection(db, 'users'), { includeMetadataChanges: true }, function (s) {
+            if (s.metadata.fromCache) return; // tunggu data asli dari server
+            users = s.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+            check();
+        }, function (e) { console.warn('notif akun baru', e); });
+        timer = setInterval(check, 1500);
+    });
+})();
+
+// ==== PUSH KE ADMIN SAAT AKUN BARU (tetap terkirim walau aplikasi admin ditutup) ====
+window.RHN_NEWUSER_WORKER_URL = window.RHN_NEWUSER_WORKER_URL || 'https://rhn-akun-baru.huyrehan.workers.dev';
+onAuthStateChanged(auth, async function (user) {
+    if (!user || !user.email || user.email.toLowerCase() === 'rehantop245@gmail.com') return;
+    const made = Date.parse((user.metadata || {}).creationTime);
+    if (!made || Date.now() - made > 86400000) return; // hanya akun baru
+    const key = 'rhn_newuser_push_' + user.uid;
+    try {
+        if (localStorage.getItem(key)) return;
+        const r = await fetch(window.RHN_NEWUSER_WORKER_URL, { method: 'POST', headers: { 'Authorization': 'Bearer ' + await user.getIdToken() } });
+        if (r.ok) localStorage.setItem(key, '1');
+    } catch (e) { console.warn('push akun baru', e); }
+});
+
 // ==== ADMIN: KIRIM NOTIFIKASI KE USER (lewat server, tanpa user perlu buka aplikasi) ====
 // Isi dengan URL Cloudflare Worker kamu, contoh: 'https://rhn-notif.namakamu.workers.dev'
 window.RHN_NOTIF_WORKER_URL = window.RHN_NOTIF_WORKER_URL || 'https://rhn-notif.huyrehan.workers.dev';
@@ -18249,23 +18363,35 @@ window.RHN_NOTIF_WORKER_URL = window.RHN_NOTIF_WORKER_URL || 'https://rhn-notif.
         const btn = document.getElementById('admin-notif-btn'); const old = btn.innerHTML;
         btn.disabled = true; btn.innerHTML = 'Mengirim...';
         try {
-            if (!window.RHN_NOTIF_WORKER_URL) throw new Error('URL Worker notifikasi belum diisi (window.RHN_NOTIF_WORKER_URL).');
-            const token = await auth.currentUser.getIdToken();
+            if (!navigator.onLine) throw new Error('Tidak ada koneksi internet.');
             const tag = 'rhn-admin-' + Date.now();
-            let offset = 0, sent = 0, total = 0;
-            for (;;) {
-                const r = await fetch(window.RHN_NOTIF_WORKER_URL, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-                    body: JSON.stringify({ title: title, body: body, target: target, email: email, offset: offset, tag: tag })
-                });
-                const d = await r.json().catch(function () { return {}; });
-                if (!r.ok) throw new Error(d.error || ('Gagal (' + r.status + ')'));
-                sent += d.sent || 0; total = d.total || 0;
-                if (d.next == null) break;
-                offset = d.next; btn.innerHTML = 'Mengirim ' + Math.min(offset, total) + '/' + total + '...';
-            }
-            dlg({ icon: sent ? 'success' : 'info', title: sent ? 'Terkirim' : 'Tidak ada perangkat', text: sent ? 'Terkirim ke ' + sent + ' dari ' + total + ' perangkat.' : 'User belum mengaktifkan notifikasi di perangkatnya.' });
+            // 1) Lewat database: diterima aplikasi APK
+            const ref = doc(db, 'appConfig', 'broadcast');
+            const lama = await getDoc(ref);
+            const items = (lama.exists() && Array.isArray(lama.data().items)) ? lama.data().items.slice() : [];
+            items.unshift({ id: tag, title: title, body: body, to: target === 'all' ? 'all' : window.__rhnHash(email), at: Date.now() });
+            await setDoc(ref, { items: items.slice(0, 20) });
+            // 2) Push server lama untuk pengguna versi web (kalau gagal, kiriman di atas tetap jalan)
+            let sent = 0;
+            try {
+                const token = await auth.currentUser.getIdToken();
+                let offset = 0;
+                for (;;) {
+                    const c = new AbortController(); const t = setTimeout(function () { c.abort(); }, 15000);
+                    const r = await fetch(window.RHN_NOTIF_WORKER_URL, {
+                        method: 'POST', signal: c.signal,
+                        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                        body: JSON.stringify({ title: title, body: body, target: target, email: email, offset: offset, tag: tag })
+                    });
+                    clearTimeout(t);
+                    const d = await r.json().catch(function () { return {}; });
+                    if (!r.ok) break;
+                    sent += d.sent || 0;
+                    if (d.next == null) break;
+                    offset = d.next;
+                }
+            } catch (e) { console.warn('push server', e); }
+            dlg({ icon: 'success', title: 'Terkirim', text: 'User menerima saat aplikasi aktif atau saat dibuka.' + (sent ? ' Push web: ' + sent + ' perangkat.' : '') });
         } catch (e) {
             dlg({ icon: 'error', title: 'Gagal mengirim', text: e.message || String(e) });
         } finally { btn.disabled = false; btn.innerHTML = old; }
