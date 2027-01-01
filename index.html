@@ -18217,42 +18217,6 @@ window.RHN_VAPID_KEY = window.RHN_VAPID_KEY || 'BJ3O02TF962tjt7CKgLqkdF5hy_Eyt0f
 })();
 
 
-// ==== NOTIF DARI ADMIN UNTUK USER (lewat database, jalan juga di aplikasi APK) ====
-window.__rhnHash = function (s) { let h = 2166136261; for (const c of String(s || '').toLowerCase()) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h.toString(36); };
-(function userBroadcast() {
-    const KEY = 'rhn_bc_seen';
-    let unsub = null, timer = null, items = [], me = '', busy = false, mulai = 0;
-    async function check() {
-        if (busy || !window.rhnNotify) return;
-        const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Push;
-        if (P && !window.__rhnFcmToken && Date.now() - mulai < 20000) return; // tunggu push siap agar tidak dobel
-        busy = true;
-        try {
-            const done = JSON.parse(localStorage.getItem(KEY) || '[]');
-            const fresh = items.filter(function (n) { return n && !done.includes(n.id) && (n.to === 'all' || n.to === me) && Date.now() - n.at < 3 * 86400000; }).reverse();
-            for (const n of fresh) {
-                if (!(n.pushed && window.__rhnFcmToken) && !(await window.rhnNotify(n.title, n.body, n.id))) break; // izin belum aktif: dicoba lagi nanti
-                done.push(n.id);
-                localStorage.setItem(KEY, JSON.stringify(done.slice(-60)));
-            }
-        } catch (e) {}
-        busy = false;
-    }
-    onAuthStateChanged(auth, function (user) {
-        if (unsub) unsub();
-        clearInterval(timer);
-        unsub = null; items = [];
-        if (!user) return;
-        me = window.__rhnHash(user.email);
-        mulai = Date.now();
-        unsub = onSnapshot(doc(db, 'appConfig', 'broadcast'), function (s) {
-            items = (s.exists() && Array.isArray(s.data().items)) ? s.data().items : [];
-            check();
-        }, function (e) { console.warn('notif admin', e); });
-        timer = setInterval(check, 30000);
-    });
-})();
-
 // ==== ADMIN: NOTIF AKUN BARU (login / daftar pertama kali) ====
 (function adminNewUserNotif() {
     const ADMIN = 'rehantop245@gmail.com', KEY = 'rhn_newuser_known';
@@ -18326,26 +18290,45 @@ onAuthStateChanged(auth, async function (user) {
     } catch (e) { console.warn('push akun baru', e); }
 });
 
-// ==== PUSH ASLI APK: simpan token perangkat ini supaya notif masuk walau aplikasi ditutup ====
-(function apkPush() {
+// ==== DAFTARKAN PERANGKAT KE TOPIK PUSH (tidak membaca database, jadi tidak memakai kuota baca) ====
+(function daftarTopik() {
+    const KEY = 'rhn_topik';
     let timer = null;
+    const simpanan = function () { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } };
+    async function lapor(data, idToken) {
+        const headers = { 'Content-Type': 'application/json' };
+        if (idToken) headers.Authorization = 'Bearer ' + idToken;
+        const r = await fetch(window.RHN_NEWUSER_WORKER_URL, { method: 'POST', headers: headers, body: JSON.stringify(data) });
+        const d = await r.json().catch(function () { return {}; });
+        if (!r.ok || !d.ok) throw new Error(d.error || (d.skip ? 'Worker belum diperbarui' : 'HTTP ' + r.status));
+    }
     onAuthStateChanged(auth, function (user) {
-        clearInterval(timer);
-        window.__rhnFcmToken = null;
-        const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Push;
-        if (!user || !P) return;
+        clearTimeout(timer);
+        window.__rhnPushOk = false;
+        if (!user) {
+            const s = simpanan();
+            if (s.token) lapor({ type: 'lepas', token: s.token, uid: s.uid }).then(function () { localStorage.removeItem(KEY); }).catch(function () {});
+            return;
+        }
         let coba = 0;
-        timer = setInterval(async function () {
-            if (++coba > 20 && coba % 10) return; // sesudah 1 menit, coba tiap 30 detik saja
-            if (!window.__currentDeviceId) return;
+        async function jalan() {
             try {
-                const r = await P.getToken();
-                if (!r || !r.token) { window.__rhnPushErr = 'token kosong'; return; }
-                await setDoc(doc(db, 'users', user.uid, 'devices', window.__currentDeviceId), { fcmToken: r.token, active: true }, { merge: true });
-                window.__rhnFcmToken = r.token;
-                clearInterval(timer);
-            } catch (e) { window.__rhnPushErr = String((e && e.message) || e).slice(0, 160); console.warn('push apk', e); }
-        }, 3000);
+                const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Push;
+                const token = P ? ((await P.getToken()) || {}).token : window.__rhnFcmToken;
+                if (!token) throw new Error('izin notifikasi belum aktif');
+                const s = simpanan();
+                if (!(s.token === token && s.uid === user.uid && Date.now() - s.at < 86400000)) {
+                    await lapor({ type: 'daftar', token: token, lama: s.uid || '' }, await user.getIdToken());
+                    localStorage.setItem(KEY, JSON.stringify({ token: token, uid: user.uid, at: Date.now() }));
+                }
+                window.__rhnFcmToken = token;
+                window.__rhnPushOk = true;
+            } catch (e) {
+                window.__rhnPushErr = String((e && e.message) || e).slice(0, 160);
+                timer = setTimeout(jalan, ++coba < 10 ? 5000 : 60000);
+            }
+        }
+        timer = setTimeout(jalan, 3000);
     });
 })();
 
@@ -18390,40 +18373,15 @@ window.RHN_NOTIF_WORKER_URL = window.RHN_NOTIF_WORKER_URL || 'https://rhn-notif.
         btn.disabled = true; btn.innerHTML = 'Mengirim...';
         try {
             if (!navigator.onLine) throw new Error('Tidak ada koneksi internet.');
-            const tag = 'rhn-admin-' + Date.now();
-            // 1) Push asli: masuk walau aplikasi ditutup
-            let sent = 0, offset = 0, gagal = '', total = 0, alasan = '';
-            try {
-                const token = await auth.currentUser.getIdToken();
-                for (;;) {
-                    const r = await fetch(window.RHN_NEWUSER_WORKER_URL, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-                        body: JSON.stringify({ type: 'broadcast', title: title, body: body, target: target, email: email, offset: offset, tag: tag })
-                    });
-                    const d = await r.json().catch(function () { return {}; });
-                    if (d.skip) throw new Error('Worker rhn-akun-baru belum diperbarui.');
-                    if (!r.ok) throw new Error(d.error || ('Gagal (' + r.status + ')'));
-                    sent += d.sent || 0;
-                    total = d.total || total;
-                    alasan = d.alasan || alasan;
-                    if (d.next == null) break;
-                    offset = d.next;
-                }
-            } catch (e) { gagal = e.message || String(e); }
-            // 2) Cadangan lewat database, untuk HP yang belum punya push
-            const ref = doc(db, 'appConfig', 'broadcast');
-            const lama = await getDoc(ref);
-            const items = (lama.exists() && Array.isArray(lama.data().items)) ? lama.data().items.slice() : [];
-            items.unshift({ id: tag, title: title, body: body, to: target === 'all' ? 'all' : window.__rhnHash(email), at: Date.now(), pushed: sent > 0 && !gagal });
-            await setDoc(ref, { items: items.slice(0, 20) });
-            const iniHp = window.__rhnFcmToken ? 'Perangkat ini: terdaftar.'
-                : (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Push)
-                    ? 'Perangkat ini gagal daftar: ' + (window.__rhnPushErr || 'belum siap, coba 1 menit lagi') + '.'
-                    : 'Perangkat ini belum terdaftar (bukan APK terbaru).';
-            const sebab = gagal || (total ? total + ' perangkat ada, tapi gagal dikirim: ' + (alasan || 'tidak diketahui') + '.' : 'Belum ada perangkat terdaftar.');
-            dlg(sent && !gagal ? { icon: 'success', title: 'Terkirim', text: 'Terkirim ke ' + sent + ' dari ' + total + ' perangkat.' }
-                : { icon: 'info', title: 'Push belum terkirim', text: sebab + ' ' + iniHp });
+            const r = await fetch(window.RHN_NEWUSER_WORKER_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + await auth.currentUser.getIdToken() },
+                body: JSON.stringify({ type: 'broadcast', title: title, body: body, target: target, email: email, tag: 'rhn-admin-' + Date.now() })
+            });
+            const d = await r.json().catch(function () { return {}; });
+            if (!r.ok || !d.sent) throw new Error(d.error || (d.skip ? 'Worker rhn-akun-baru belum diperbarui.' : 'Gagal (' + r.status + ')'));
+            dlg({ icon: 'success', title: 'Terkirim', text: (target === 'all' ? 'Terkirim ke semua user.' : 'Terkirim ke ' + email + '.')
+                + (window.__rhnPushOk ? '' : ' Perangkat ini belum terdaftar: ' + (window.__rhnPushErr || 'tunggu sebentar') + '.') });
         } catch (e) {
             dlg({ icon: 'error', title: 'Gagal mengirim', text: e.message || String(e) });
         } finally { btn.disabled = false; btn.innerHTML = old; }
