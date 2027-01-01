@@ -18336,15 +18336,15 @@ onAuthStateChanged(auth, async function (user) {
         if (!user || !P) return;
         let coba = 0;
         timer = setInterval(async function () {
-            if (++coba > 40) return clearInterval(timer);
+            if (++coba > 20 && coba % 10) return; // sesudah 1 menit, coba tiap 30 detik saja
             if (!window.__currentDeviceId) return;
             try {
                 const r = await P.getToken();
-                if (!r || !r.token) return;
+                if (!r || !r.token) { window.__rhnPushErr = 'token kosong'; return; }
                 await setDoc(doc(db, 'users', user.uid, 'devices', window.__currentDeviceId), { fcmToken: r.token, active: true }, { merge: true });
                 window.__rhnFcmToken = r.token;
                 clearInterval(timer);
-            } catch (e) { console.warn('push apk', e); }
+            } catch (e) { window.__rhnPushErr = String((e && e.message) || e).slice(0, 160); console.warn('push apk', e); }
         }, 3000);
     });
 })();
@@ -18392,7 +18392,7 @@ window.RHN_NOTIF_WORKER_URL = window.RHN_NOTIF_WORKER_URL || 'https://rhn-notif.
             if (!navigator.onLine) throw new Error('Tidak ada koneksi internet.');
             const tag = 'rhn-admin-' + Date.now();
             // 1) Push asli: masuk walau aplikasi ditutup
-            let sent = 0, offset = 0, gagal = '';
+            let sent = 0, offset = 0, gagal = '', total = 0, alasan = '';
             try {
                 const token = await auth.currentUser.getIdToken();
                 for (;;) {
@@ -18405,6 +18405,8 @@ window.RHN_NOTIF_WORKER_URL = window.RHN_NOTIF_WORKER_URL || 'https://rhn-notif.
                     if (d.skip) throw new Error('Worker rhn-akun-baru belum diperbarui.');
                     if (!r.ok) throw new Error(d.error || ('Gagal (' + r.status + ')'));
                     sent += d.sent || 0;
+                    total = d.total || total;
+                    alasan = d.alasan || alasan;
                     if (d.next == null) break;
                     offset = d.next;
                 }
@@ -18415,8 +18417,13 @@ window.RHN_NOTIF_WORKER_URL = window.RHN_NOTIF_WORKER_URL || 'https://rhn-notif.
             const items = (lama.exists() && Array.isArray(lama.data().items)) ? lama.data().items.slice() : [];
             items.unshift({ id: tag, title: title, body: body, to: target === 'all' ? 'all' : window.__rhnHash(email), at: Date.now(), pushed: sent > 0 && !gagal });
             await setDoc(ref, { items: items.slice(0, 20) });
-            dlg(sent && !gagal ? { icon: 'success', title: 'Terkirim', text: 'Terkirim ke ' + sent + ' perangkat.' }
-                : { icon: 'info', title: 'Push belum lengkap', text: (gagal || 'Belum ada perangkat terdaftar.') + ' Pesan tetap muncul saat aplikasi dibuka.' });
+            const iniHp = window.__rhnFcmToken ? 'Perangkat ini: terdaftar.'
+                : (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Push)
+                    ? 'Perangkat ini gagal daftar: ' + (window.__rhnPushErr || 'belum siap, coba 1 menit lagi') + '.'
+                    : 'Perangkat ini belum terdaftar (bukan APK terbaru).';
+            const sebab = gagal || (total ? total + ' perangkat ada, tapi gagal dikirim: ' + (alasan || 'tidak diketahui') + '.' : 'Belum ada perangkat terdaftar.');
+            dlg(sent && !gagal ? { icon: 'success', title: 'Terkirim', text: 'Terkirim ke ' + sent + ' dari ' + total + ' perangkat.' }
+                : { icon: 'info', title: 'Push belum terkirim', text: sebab + ' ' + iniHp });
         } catch (e) {
             dlg({ icon: 'error', title: 'Gagal mengirim', text: e.message || String(e) });
         } finally { btn.disabled = false; btn.innerHTML = old; }
